@@ -22,11 +22,17 @@
 //! language can therefore hold the block statements and the graph statements
 //! side by side. If a language wraps a single graph statement directly, that
 //! statement prints as `if`, `for` or `while`.
+//!
+//! The frames assume a shape for the ports and yields of each graph. Call the
+//! `verify` method of a statement to check that shape first. See [`verify`].
 
 pub mod interpreter;
+pub mod verify;
 pub use interpreter::{
     AbstractGraphScfForFrame, AbstractGraphScfIfFrame, AbstractGraphScfWhileFrame,
 };
+
+pub use verify::GraphScfError;
 
 use kirin::prelude::*;
 use kirin_interpreter::Interpretable;

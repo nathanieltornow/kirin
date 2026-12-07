@@ -5,11 +5,13 @@
 //! propagation through the sparse forward engine on each statement.
 
 use kirin::prelude::*;
+use kirin_arith::ArithType;
 use kirin_constprop::{ConstPropContext, ConstPropValue};
 use kirin_interpreter::{
     AbstractBlockFrame, AbstractCallFrame, AbstractDiGraphFrame, Frame, InterpreterError,
     SameStageLinker, SparseForwardInterpreter, expect_single,
 };
+use kirin_scf::graph::GraphScfError;
 use kirin_scf::{AbstractGraphScfForFrame, AbstractGraphScfIfFrame, AbstractGraphScfWhileFrame};
 use kirin_test_languages::GraphScfLanguage;
 
@@ -281,5 +283,246 @@ fn while_joins_the_runs_until_the_facts_stop_changing() {
     assert_eq!(
         analyze(&program, "countdown", &[ConstPropValue::Const(3)]),
         ConstPropValue::Top
+    );
+}
+
+// ===========================================================================
+// Verifier
+// ===========================================================================
+
+/// Parse a function `@f(i64, i64) -> i64` with the graph `body` and return the
+/// verifier errors of its graph statements.
+fn verify_errors(body: &str) -> Vec<GraphScfError<ArithType>> {
+    let source = format!(
+        "stage @test fn @f(i64, i64) -> i64;\nspecialize @test fn @f(i64, i64) -> i64 digraph ^g(%c: i64, %x: i64) {{\n{body}\n}}\n"
+    );
+    let mut program: Program<L> = Program::new();
+    ParseProgramText::parse(&mut program, &source).expect("program parses");
+    let mut errors = Vec::new();
+    for stage in program.stages() {
+        for info in stage.statement_arena().iter() {
+            if let GraphScfLanguage::Graph(op) = info.definition()
+                && let Err(error) = op.verify(stage)
+            {
+                errors.push(error);
+            }
+        }
+    }
+    errors
+}
+
+/// Assert that the verifier reports exactly one error for `body`, and return
+/// it.
+fn single_error(body: &str) -> GraphScfError<ArithType> {
+    let mut errors = verify_errors(body);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    errors.pop().unwrap()
+}
+
+#[test]
+fn verifier_accepts_the_valid_program() {
+    let program = parse();
+    for stage in program.stages() {
+        for info in stage.statement_arena().iter() {
+            if let GraphScfLanguage::Graph(op) = info.definition() {
+                op.verify(stage).expect("valid statement");
+            }
+        }
+    }
+}
+
+#[test]
+fn verifier_rejects_if_arms_with_different_ports() {
+    let error = single_error(
+        "%r = graph.if %c (%x) then digraph ^t(%a: i64) { yield %a; } else digraph ^e(%a: f64) { %z = constant 0 -> i64; yield %z; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(error, GraphScfError::ArmPortsDiffer { .. }),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_if_arms_whose_ports_differ_from_the_inputs() {
+    let error = single_error(
+        "%r = graph.if %c (%x, %x) then digraph ^t(%a: i64) { yield %a; } else digraph ^e(%a: i64) { yield %a; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            GraphScfError::PortCount {
+                expected: 2,
+                actual: 1,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_if_arms_with_the_wrong_yield_count() {
+    let error = single_error(
+        "%r = graph.if %c (%x) then digraph ^t(%a: i64) { yield %a, %a; } else digraph ^e(%a: i64) { yield %a, %a; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            GraphScfError::YieldCount {
+                expected: 1,
+                actual: 2,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_a_for_graph_without_an_index_port() {
+    let error = single_error(
+        "%one = constant 1 -> i64;\n%r = graph.for %c..%x step %one () do digraph ^b() { %z = constant 0 -> i64; yield %z; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(error, GraphScfError::MissingIndexPort { .. }),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_a_for_index_port_of_the_wrong_type() {
+    let error = single_error(
+        "%one = constant 1 -> i64;\n%r = graph.for %c..%x step %one (%x) do digraph ^b(%i: f64, %acc: i64) { yield %acc; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            GraphScfError::IndexPortType {
+                expected: ArithType::I64,
+                actual: ArithType::F64,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_a_for_graph_whose_edge_ports_differ_from_the_results() {
+    // The graph puts the carried value in a capture, so it has only the index
+    // as an edge port.
+    let error = single_error(
+        "%one = constant 1 -> i64;\n%r = graph.for %c..%x step %one (%x) do digraph ^b(%i: i64) capture(%acc: i64) { yield %acc; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            GraphScfError::EdgePortCount {
+                expected: 2,
+                actual: 1,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_a_for_graph_whose_ports_differ_from_the_inputs() {
+    let error = single_error(
+        "%one = constant 1 -> i64;\n%r = graph.for %c..%x step %one (%x, %x) do digraph ^b(%i: i64, %acc: i64) { yield %acc; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            GraphScfError::PortCount {
+                expected: 3,
+                actual: 2,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_a_for_graph_with_the_wrong_yield_count() {
+    let error = single_error(
+        "%one = constant 1 -> i64;\n%r = graph.for %c..%x step %one (%x) do digraph ^b(%i: i64, %acc: i64) { yield %acc, %i; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            GraphScfError::YieldCount {
+                expected: 1,
+                actual: 2,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_a_while_graph_without_a_stop_flag() {
+    let error = single_error("graph.while (%x) do digraph ^b(%v: i64) { yield; };\nyield %x;");
+    assert!(
+        matches!(error, GraphScfError::MissingStopFlag { .. }),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_a_while_graph_with_the_wrong_yield_count() {
+    // The graph yields a carried value and no stop flag before it.
+    let error = single_error(
+        "%r = graph.while (%x) do digraph ^b(%v: i64) { yield %v; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            GraphScfError::YieldCount {
+                expected: 2,
+                actual: 1,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_a_while_graph_whose_ports_differ_from_the_inputs() {
+    let error = single_error(
+        "%r = graph.while (%x, %c) do digraph ^b(%v: i64) { yield %v, %v; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            GraphScfError::PortCount {
+                expected: 2,
+                actual: 1,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn verifier_rejects_a_while_graph_whose_edge_ports_differ_from_the_results() {
+    let error = single_error(
+        "%r = graph.while (%x, %c) do digraph ^b(%v: i64, %w: i64) { yield %v, %v; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            GraphScfError::EdgePortCount {
+                expected: 1,
+                actual: 2,
+                ..
+            }
+        ),
+        "{error:?}"
     );
 }
