@@ -176,6 +176,9 @@ where
 #[derive(Clone, Debug)]
 pub struct GraphWalkPlan {
     pub ports: Vec<kirin_ir::Port>,
+    /// The number of edge ports, which come first in `ports`. The capture
+    /// ports follow them.
+    pub edge_count: usize,
     pub schedule: Vec<Statement>,
     pub yields: Vec<SSAValue>,
 }
@@ -215,6 +218,7 @@ where
             .collect();
         Ok(GraphWalkPlan {
             ports: graph_info.ports().to_vec(),
+            edge_count: graph_info.edge_count(),
             schedule,
             yields: graph_info.yields().to_vec(),
         })

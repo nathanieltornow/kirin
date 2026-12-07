@@ -6,8 +6,17 @@
 //! graph's yields. The frame then joins those yields into the statement's
 //! results. These frames serve the sparse forward engine only, so a language
 //! that uses them adds them to its abstract frame enum.
+//!
+//! Each rule hands its frame the statement's [`ShapeCheck`]. On its first
+//! step, the frame runs that check on the engine's walk plan of each graph. If
+//! the statement is malformed, the frame fails with an `InterpreterError` and
+//! the graph never runs. A rule cannot run the check itself: a rule that
+//! bounds its engine on `DiGraphQueries` makes the engine's trait proof
+//! cyclic. The port type checks of `verify` need the stage, so only the
+//! verifier runs them.
 
 use std::collections::VecDeque;
+use std::convert::Infallible;
 use std::marker::PhantomData;
 
 use kirin::prelude::{CompileStage, CompileTimeValue, DiGraph, Lattice, Product, SSAValue};
@@ -16,16 +25,39 @@ use kirin_interpreter::dialect::{
     SparseForwardInterp,
 };
 use kirin_interpreter::{
-    AbstractCompletion, AbstractDiGraphFrame, EnvIndex, ForwardDataflowFrameEngine, Frame,
-    FrameEffect,
+    AbstractCompletion, AbstractDiGraphFrame, DiGraphQueries, EnvIndex, ForwardDataflowFrameEngine,
+    Frame, FrameEffect,
 };
 
+use super::verify::{GraphShape, ShapeCheck};
 use super::{For, If, While};
 use crate::ForLoopValue;
 
 /// Return the result slots of a statement as the product that a push expects.
 fn result_slots(results: &[kirin::prelude::ResultValue]) -> Product<SSAValue> {
     results.iter().copied().map(Into::into).collect()
+}
+
+/// Run `check` on the engine's walk plans of its graphs.
+///
+/// If the check fails, the error becomes an `InterpreterError`, as a block
+/// frame reports a malformed body.
+fn check_shapes<I, E>(interp: &I, stage: CompileStage, check: &ShapeCheck) -> Result<(), E>
+where
+    I: DiGraphQueries<Error = E>,
+    E: From<InterpreterError>,
+{
+    let shapes = check
+        .bodies()
+        .into_iter()
+        .map(|body| {
+            let plan = interp.digraph_walk_plan(stage, body)?;
+            Ok(GraphShape::from_plan(body, &plan))
+        })
+        .collect::<Result<Vec<_>, E>>()?;
+    check
+        .check::<Infallible>(&shapes)
+        .map_err(|error| E::from(InterpreterError::from(error)))
 }
 
 /// Join `values` into `acc`, or store them if `acc` is empty.
@@ -73,7 +105,9 @@ where
             None => vec![self.then_body, self.else_body],
         };
         let inputs = interp.read_many(&self.inputs)?;
-        let frame = AbstractGraphScfIfFrame::new(interp.stage(), interp.index(), arms, inputs);
+        let check = self.shape_check(interp.statement());
+        let frame =
+            AbstractGraphScfIfFrame::new(interp.stage(), interp.index(), arms, inputs, check);
         Ok(SparseForwardEffect::Push {
             frame: frame.into(),
             results: result_slots(&self.results),
@@ -88,18 +122,28 @@ pub struct AbstractGraphScfIfFrame<V, E> {
     arms: VecDeque<DiGraph>,
     inputs: Product<V>,
     joined: Option<Product<V>>,
+    /// Hold the shape check until the first step runs it.
+    check: Option<ShapeCheck>,
     _marker: PhantomData<fn() -> E>,
 }
 
 impl<V, E> AbstractGraphScfIfFrame<V, E> {
     /// Build a frame that runs each graph in `arms` with `inputs` at its ports.
-    pub fn new(stage: CompileStage, env: EnvIndex, arms: Vec<DiGraph>, inputs: Product<V>) -> Self {
+    /// The first step runs `check` on both arms of the statement.
+    pub fn new(
+        stage: CompileStage,
+        env: EnvIndex,
+        arms: Vec<DiGraph>,
+        inputs: Product<V>,
+        check: ShapeCheck,
+    ) -> Self {
         Self {
             stage,
             env,
             arms: arms.into(),
             inputs,
             joined: None,
+            check: Some(check),
             _marker: PhantomData,
         }
     }
@@ -114,7 +158,10 @@ where
 {
     type Completion = AbstractCompletion<V>;
 
-    fn step_into(mut self, _interp: &mut I) -> Result<FrameEffect<Self, Self::Completion, F>, E> {
+    fn step_into(mut self, interp: &mut I) -> Result<FrameEffect<Self, Self::Completion, F>, E> {
+        if let Some(check) = self.check.take() {
+            check_shapes(interp, self.stage, &check)?;
+        }
         let Some(arm) = self.arms.pop_front() else {
             return Ok(FrameEffect::Complete(AbstractCompletion::Finished(
                 self.joined,
@@ -177,6 +224,7 @@ where
             start,
             inputs,
             self.results.len(),
+            self.shape_check(interp.statement()),
         );
         Ok(SparseForwardEffect::Push {
             frame: frame.into(),
@@ -209,6 +257,7 @@ pub struct AbstractGraphScfForFrame<V, E> {
     finish: Option<Product<V>>,
     runs: usize,
     entered: bool,
+    check: ShapeCheck,
     _marker: PhantomData<fn() -> E>,
 }
 
@@ -216,7 +265,7 @@ impl<V: Clone, E> AbstractGraphScfForFrame<V, E> {
     /// Build a frame for a loop whose first index is `start`.
     ///
     /// The first `carried` values of `inputs` fill the edge ports after the
-    /// index, and the rest fill the captures.
+    /// index, and the rest fill the captures. The first step runs `check`.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         stage: CompileStage,
@@ -227,6 +276,7 @@ impl<V: Clone, E> AbstractGraphScfForFrame<V, E> {
         start: V,
         inputs: Product<V>,
         carried: usize,
+        check: ShapeCheck,
     ) -> Self {
         Self {
             stage,
@@ -242,6 +292,7 @@ impl<V: Clone, E> AbstractGraphScfForFrame<V, E> {
             finish: None,
             runs: 0,
             entered: false,
+            check,
             _marker: PhantomData,
         }
     }
@@ -280,6 +331,7 @@ where
     fn step_into(mut self, interp: &mut I) -> Result<FrameEffect<Self, Self::Completion, F>, E> {
         if !self.entered {
             self.entered = true;
+            check_shapes(interp, self.stage, &self.check)?;
             let end = interp.env_read(self.env, self.end)?;
             match self.index()?.loop_condition(&end) {
                 Some(false) => {
@@ -377,6 +429,7 @@ where
             self.body,
             inputs,
             self.results.len(),
+            self.shape_check(interp.statement()),
         );
         Ok(SparseForwardEffect::Push {
             frame: frame.into(),
@@ -403,18 +456,21 @@ pub struct AbstractGraphScfWhileFrame<V, E> {
     results: Option<Product<V>>,
     runs: usize,
     done: bool,
+    /// Hold the shape check until the first step runs it.
+    check: Option<ShapeCheck>,
     _marker: PhantomData<fn() -> E>,
 }
 
 impl<V, E> AbstractGraphScfWhileFrame<V, E> {
     /// Build a frame whose first run receives `inputs`. The first `carried`
-    /// inputs fill the edge ports.
+    /// inputs fill the edge ports. The first step runs `check`.
     pub fn new(
         stage: CompileStage,
         env: EnvIndex,
         body: DiGraph,
         inputs: Product<V>,
         carried: usize,
+        check: ShapeCheck,
     ) -> Self {
         Self {
             stage,
@@ -425,6 +481,7 @@ impl<V, E> AbstractGraphScfWhileFrame<V, E> {
             results: None,
             runs: 0,
             done: false,
+            check: Some(check),
             _marker: PhantomData,
         }
     }
@@ -439,7 +496,10 @@ where
 {
     type Completion = AbstractCompletion<V>;
 
-    fn step_into(self, _interp: &mut I) -> Result<FrameEffect<Self, Self::Completion, F>, E> {
+    fn step_into(mut self, interp: &mut I) -> Result<FrameEffect<Self, Self::Completion, F>, E> {
+        if let Some(check) = self.check.take() {
+            check_shapes(interp, self.stage, &check)?;
+        }
         if self.done {
             return Ok(FrameEffect::Complete(AbstractCompletion::Finished(
                 self.results,

@@ -557,3 +557,73 @@ fn verifier_rejects_a_while_graph_whose_edge_ports_differ_from_the_results() {
         "{error:?}"
     );
 }
+
+// ===========================================================================
+// The frames run the shape checks
+// ===========================================================================
+
+/// Run constant propagation on `@f` of a program with the graph `body`, as
+/// [`verify_errors`] builds it, and return the analysis error.
+fn analysis_error(body: &str) -> TestError {
+    let source = format!(
+        "stage @test fn @f(i64, i64) -> i64;\nspecialize @test fn @f(i64, i64) -> i64 digraph ^g(%c: i64, %x: i64) {{\n{body}\n}}\n"
+    );
+    let mut program: Program<L> = Program::new();
+    ParseProgramText::parse(&mut program, &source).expect("program parses");
+    let engine: Engine<'_> = SparseForwardInterpreter::new(&program).with_linker(SameStageLinker);
+    let args = [ConstPropValue::Const(1), ConstPropValue::Const(5)];
+    match engine.analyze_by_name("test", "f", args) {
+        Ok(_) => panic!("the analysis runs a malformed statement"),
+        Err(error) => error,
+    }
+}
+
+/// Check that a `graph.if` whose arms yield too many values fails before its
+/// arm runs, although the condition picks one arm.
+#[test]
+fn analysis_rejects_a_malformed_if() {
+    let error = analysis_error(
+        "%r = graph.if %c (%x) then digraph ^t(%a: i64) { yield %a, %a; } else digraph ^e(%a: i64) { yield %a, %a; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            TestError::Core(InterpreterError::Custom(
+                "a graph yields the wrong number of values"
+            ))
+        ),
+        "{error:?}"
+    );
+}
+
+/// Check that a `graph.for` without an index port fails, although its bound
+/// lets it run zero times.
+#[test]
+fn analysis_rejects_a_malformed_for() {
+    let error = analysis_error(
+        "%one = constant 1 -> i64;\n%r = graph.for %x..%c step %one () do digraph ^b() { %z = constant 0 -> i64; yield %z; } -> i64;\nyield %r;",
+    );
+    assert!(
+        matches!(
+            error,
+            TestError::Core(InterpreterError::Custom(
+                "a graph.for graph has no index port"
+            ))
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn analysis_rejects_a_malformed_while() {
+    let error = analysis_error("graph.while (%x) do digraph ^b(%v: i64) { yield; };\nyield %x;");
+    assert!(
+        matches!(
+            error,
+            TestError::Core(InterpreterError::Custom(
+                "a graph.while graph yields no stop flag"
+            ))
+        ),
+        "{error:?}"
+    );
+}

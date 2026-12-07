@@ -32,7 +32,7 @@ pub use interpreter::{
     AbstractGraphScfForFrame, AbstractGraphScfIfFrame, AbstractGraphScfWhileFrame,
 };
 
-pub use verify::GraphScfError;
+pub use verify::{GraphScfError, GraphShape, ShapeCheck};
 
 use kirin::prelude::*;
 use kirin_interpreter::Interpretable;
