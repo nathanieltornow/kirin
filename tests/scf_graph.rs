@@ -1,61 +1,17 @@
 //! Test the graph-bodied statements of `kirin_scf::graph` in a small language.
 //!
-//! The language holds graph-bodied functions, constants, arithmetic,
-//! comparisons and the three graph statements. The tests check that programs
-//! survive a print and parse round trip. They also run constant propagation
-//! through the sparse forward engine on each statement.
+//! The tests use `GraphScfLanguage` from `kirin-test-languages`. They check
+//! that programs survive a print and parse round trip. They also run constant
+//! propagation through the sparse forward engine on each statement.
 
 use kirin::prelude::*;
-use kirin_arith::{Arith, ArithType, ArithValue};
-use kirin_cmp::Cmp;
-use kirin_constant::Constant;
 use kirin_constprop::{ConstPropContext, ConstPropValue};
 use kirin_interpreter::{
-    AbstractBlockFrame, AbstractCallFrame, AbstractDiGraphFrame, ForwardEval, Frame, Interpretable,
-    InterpreterError, SameStageLinker, SparseForwardEffect, SparseForwardInterp,
-    SparseForwardInterpreter, expect_single,
+    AbstractBlockFrame, AbstractCallFrame, AbstractDiGraphFrame, Frame, InterpreterError,
+    SameStageLinker, SparseForwardInterpreter, expect_single,
 };
-use kirin_scf::graph::{
-    self, AbstractGraphScfForFrame, AbstractGraphScfIfFrame, AbstractGraphScfWhileFrame,
-};
-
-/// Define a function whose body is a dataflow graph. The graph's yields are
-/// the return values.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint)]
-#[kirin(builders, type = ArithType)]
-#[chumsky(format = "fn {:name}{sig} {body:callable}")]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-struct GraphFunction {
-    #[kirin(callable_body)]
-    body: DiGraph,
-    sig: Signature<ArithType>,
-}
-
-/// Give the function statement no effect: the engine enters the body through
-/// the call protocol.
-impl<I: SparseForwardInterp> Interpretable<I, ForwardEval> for GraphFunction {
-    fn interpret(&self, _interp: &mut I) -> Result<I::Effect, I::Error> {
-        Ok(SparseForwardEffect::Next)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint, Interpretable)]
-#[kirin(builders, type = ArithType)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-enum GraphScfLanguage {
-    #[wraps]
-    Function(GraphFunction),
-    #[wraps]
-    Constant(Constant<ArithValue, ArithType>),
-    #[wraps]
-    Arith(Arith<ArithType>),
-    #[wraps]
-    Cmp(Cmp<ArithType>),
-    #[wraps]
-    Scf(graph::StructuredControlFlow<ArithType>),
-    #[wraps]
-    BlockScf(kirin_scf::StructuredControlFlow<ArithType>),
-}
+use kirin_scf::{AbstractGraphScfForFrame, AbstractGraphScfIfFrame, AbstractGraphScfWhileFrame};
+use kirin_test_languages::GraphScfLanguage;
 
 /// Hold every frame that the analysis of this language can push.
 #[derive(Frame)]

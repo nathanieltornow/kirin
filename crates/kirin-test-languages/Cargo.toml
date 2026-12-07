@@ -14,6 +14,7 @@ kirin-prettyless = { workspace = true, optional = true }
 kirin-arith = { workspace = true, optional = true }
 kirin-bitwise = { workspace = true, optional = true }
 kirin-cf = { workspace = true, optional = true }
+kirin-cmp = { workspace = true, optional = true }
 kirin-constant = { workspace = true, optional = true }
 kirin-function = { workspace = true, optional = true }
 kirin-scf = { workspace = true, optional = true }
@@ -25,6 +26,7 @@ default = []
 simple-language = ["kirin-ir/derive"]
 arith-function-language = ["kirin-ir/derive", "kirin-arith", "kirin-cf", "kirin-function", "parser", "pretty"]
 graph-function-language = ["kirin-ir/derive", "kirin-arith", "kirin-cf", "kirin-constant", "kirin-function", "parser", "pretty"]
+graph-scf-language = ["kirin-ir/derive", "kirin-arith", "kirin-cmp", "kirin-constant", "kirin-scf", "parser", "pretty"]
 bitwise-function-language = ["kirin-ir/derive", "kirin-arith", "kirin-bitwise", "kirin-cf", "kirin-function", "parser", "pretty"]
 scf-function-language = ["kirin-ir/derive", "kirin-arith", "kirin-cf", "kirin-function", "kirin-scf", "parser", "pretty"]
 callable-language = ["kirin-ir/derive", "kirin-arith", "kirin-function", "parser", "pretty"]
@@ -35,4 +37,4 @@ effect-language = ["kirin-ir/derive", "kirin-arith", "pretty"]
 parser = ["kirin-chumsky/derive", "kirin-lexer"]
 pretty = ["kirin-prettyless", "kirin-derive-chumsky"]
 interpreter = ["kirin-interpreter/derive"]
-serde = ["dep:serde", "kirin-ir/serde", "kirin-test-types/serde", "kirin-arith?/serde", "kirin-bitwise?/serde", "kirin-cf?/serde", "kirin-constant?/serde", "kirin-function?/serde"]
+serde = ["dep:serde", "kirin-ir/serde", "kirin-test-types/serde", "kirin-arith?/serde", "kirin-bitwise?/serde", "kirin-cf?/serde", "kirin-constant?/serde", "kirin-function?/serde", "kirin-cmp?/serde", "kirin-scf?/serde"]
