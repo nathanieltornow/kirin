@@ -63,7 +63,7 @@ where
     I: SparseForwardInterp,
     I::Value: BranchCondition + PartialEq,
     I::Error: From<InterpreterError>,
-    I::Frame: From<AbstractIfFrame<I::Value, I::Error>>,
+    I::Frame: From<AbstractGraphScfIfFrame<I::Value, I::Error>>,
     T: CompileTimeValue,
 {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
@@ -73,7 +73,7 @@ where
             None => vec![self.then_body, self.else_body],
         };
         let inputs = interp.read_many(&self.inputs)?;
-        let frame = AbstractIfFrame::new(interp.stage(), interp.index(), arms, inputs);
+        let frame = AbstractGraphScfIfFrame::new(interp.stage(), interp.index(), arms, inputs);
         Ok(SparseForwardEffect::Push {
             frame: frame.into(),
             results: result_slots(&self.results),
@@ -82,7 +82,7 @@ where
 }
 
 /// Run each remaining arm graph on the inputs, and join the yields of the arms.
-pub struct AbstractIfFrame<V, E> {
+pub struct AbstractGraphScfIfFrame<V, E> {
     stage: CompileStage,
     env: EnvIndex,
     arms: VecDeque<DiGraph>,
@@ -91,7 +91,7 @@ pub struct AbstractIfFrame<V, E> {
     _marker: PhantomData<fn() -> E>,
 }
 
-impl<V, E> AbstractIfFrame<V, E> {
+impl<V, E> AbstractGraphScfIfFrame<V, E> {
     /// Build a frame that runs each graph in `arms` with `inputs` at its ports.
     pub fn new(stage: CompileStage, env: EnvIndex, arms: Vec<DiGraph>, inputs: Product<V>) -> Self {
         Self {
@@ -105,7 +105,7 @@ impl<V, E> AbstractIfFrame<V, E> {
     }
 }
 
-impl<I, F, V, E> Frame<I, F> for AbstractIfFrame<V, E>
+impl<I, F, V, E> Frame<I, F> for AbstractGraphScfIfFrame<V, E>
 where
     I: ForwardDataflowFrameEngine<Value = V, Error = E>,
     F: From<AbstractDiGraphFrame<V, E>>,
@@ -162,13 +162,13 @@ where
     I: SparseForwardInterp,
     I::Value: ForLoopValue + PartialEq,
     I::Error: From<InterpreterError>,
-    I::Frame: From<AbstractForFrame<I::Value, I::Error>>,
+    I::Frame: From<AbstractGraphScfForFrame<I::Value, I::Error>>,
     T: CompileTimeValue,
 {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
         let start = interp.read(self.start)?;
         let inputs = interp.read_many(&self.inputs)?;
-        let frame = AbstractForFrame::new(
+        let frame = AbstractGraphScfForFrame::new(
             interp.stage(),
             interp.index(),
             self.body,
@@ -192,7 +192,7 @@ where
 /// run follows, and it stops once the facts at the ports stop changing. The
 /// engine joins the facts of every run into the same SSA values, so a value
 /// that changes between runs rises in the lattice.
-pub struct AbstractForFrame<V, E> {
+pub struct AbstractGraphScfForFrame<V, E> {
     stage: CompileStage,
     env: EnvIndex,
     body: DiGraph,
@@ -212,7 +212,7 @@ pub struct AbstractForFrame<V, E> {
     _marker: PhantomData<fn() -> E>,
 }
 
-impl<V: Clone, E> AbstractForFrame<V, E> {
+impl<V: Clone, E> AbstractGraphScfForFrame<V, E> {
     /// Build a frame for a loop whose first index is `start`.
     ///
     /// The first `carried` values of `inputs` fill the edge ports after the
@@ -268,7 +268,7 @@ impl<V: Clone, E> AbstractForFrame<V, E> {
     }
 }
 
-impl<I, F, V, E> Frame<I, F> for AbstractForFrame<V, E>
+impl<I, F, V, E> Frame<I, F> for AbstractGraphScfForFrame<V, E>
 where
     I: ForwardDataflowFrameEngine<Value = V, Error = E>,
     F: From<AbstractDiGraphFrame<V, E>>,
@@ -366,12 +366,12 @@ where
     I: SparseForwardInterp,
     I::Value: BranchCondition + PartialEq,
     I::Error: From<InterpreterError>,
-    I::Frame: From<AbstractWhileFrame<I::Value, I::Error>>,
+    I::Frame: From<AbstractGraphScfWhileFrame<I::Value, I::Error>>,
     T: CompileTimeValue,
 {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
         let inputs = interp.read_many(&self.inputs)?;
-        let frame = AbstractWhileFrame::new(
+        let frame = AbstractGraphScfWhileFrame::new(
             interp.stage(),
             interp.index(),
             self.body,
@@ -391,7 +391,7 @@ where
 /// The graph can run any number of times, so the facts at its ports join the
 /// inputs with the yields of every earlier run. The frame stops when a run
 /// yields a true stop flag or leaves the facts at the ports unchanged.
-pub struct AbstractWhileFrame<V, E> {
+pub struct AbstractGraphScfWhileFrame<V, E> {
     stage: CompileStage,
     env: EnvIndex,
     body: DiGraph,
@@ -406,7 +406,7 @@ pub struct AbstractWhileFrame<V, E> {
     _marker: PhantomData<fn() -> E>,
 }
 
-impl<V, E> AbstractWhileFrame<V, E> {
+impl<V, E> AbstractGraphScfWhileFrame<V, E> {
     /// Build a frame whose first run receives `inputs`. The first `carried`
     /// inputs fill the edge ports.
     pub fn new(
@@ -430,7 +430,7 @@ impl<V, E> AbstractWhileFrame<V, E> {
     }
 }
 
-impl<I, F, V, E> Frame<I, F> for AbstractWhileFrame<V, E>
+impl<I, F, V, E> Frame<I, F> for AbstractGraphScfWhileFrame<V, E>
 where
     I: ForwardDataflowFrameEngine<Value = V, Error = E>,
     F: From<AbstractDiGraphFrame<V, E>>,

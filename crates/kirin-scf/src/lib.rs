@@ -31,6 +31,7 @@
 //! - `Yield` ↔ `scf.yield`
 
 pub mod graph;
+pub use graph::{AbstractGraphScfForFrame, AbstractGraphScfIfFrame, AbstractGraphScfWhileFrame};
 mod value;
 pub use value::ForLoopValue;
 pub mod interpreter;

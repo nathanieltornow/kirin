@@ -15,7 +15,9 @@ use kirin_interpreter::{
     InterpreterError, SameStageLinker, SparseForwardEffect, SparseForwardInterp,
     SparseForwardInterpreter, expect_single,
 };
-use kirin_scf::graph::{self, AbstractForFrame, AbstractIfFrame, AbstractWhileFrame};
+use kirin_scf::graph::{
+    self, AbstractGraphScfForFrame, AbstractGraphScfIfFrame, AbstractGraphScfWhileFrame,
+};
 
 /// Define a function whose body is a dataflow graph. The graph's yields are
 /// the return values.
@@ -61,9 +63,9 @@ enum AnalysisFrame<V, E> {
     Block(AbstractBlockFrame<V, E>),
     Call(AbstractCallFrame<V, E>),
     DiGraph(AbstractDiGraphFrame<V, E>),
-    If(AbstractIfFrame<V, E>),
-    For(AbstractForFrame<V, E>),
-    While(AbstractWhileFrame<V, E>),
+    If(AbstractGraphScfIfFrame<V, E>),
+    For(AbstractGraphScfForFrame<V, E>),
+    While(AbstractGraphScfWhileFrame<V, E>),
     BlockIf(kirin_scf::AbstractScfIfFrame<V, E>),
     BlockFor(kirin_scf::AbstractScfForFrame<V, E>),
 }

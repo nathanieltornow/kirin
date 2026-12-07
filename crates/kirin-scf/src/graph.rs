@@ -24,7 +24,9 @@
 //! statement prints as `if`, `for` or `while`.
 
 pub mod interpreter;
-pub use interpreter::{AbstractForFrame, AbstractIfFrame, AbstractWhileFrame};
+pub use interpreter::{
+    AbstractGraphScfForFrame, AbstractGraphScfIfFrame, AbstractGraphScfWhileFrame,
+};
 
 use kirin::prelude::*;
 use kirin_interpreter::Interpretable;
