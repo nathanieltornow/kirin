@@ -4,7 +4,8 @@
 //! checks derived metadata only, and dialect crates check their own rules in
 //! plain functions, such as the call check of `kirin_function`'s inliner. Each
 //! statement here therefore gets a `verify` method that reads the stage and
-//! returns a [`GraphScfError`]. A pass or a test calls the method on each
+//! returns a [`GraphScfError`]. The caller passes the statement's own id, and
+//! the error names it, as `kirin_function::InlineError` names the call. A pass or a test calls the method on each
 //! statement it wants to check.
 
 use std::fmt;
@@ -14,82 +15,104 @@ use kirin::prelude::*;
 use super::{For, If, StructuredControlFlow, While};
 
 /// Describe a graph statement whose bodies do not match its operands and
-/// results.
+/// results. Each variant names the `statement` that breaks the rule.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GraphScfError<T> {
     /// The two arms of a `graph.if` have different port types or a different
     /// split into edge ports and captures.
     ArmPortsDiffer {
+        statement: Statement,
         then_body: DiGraph,
         else_body: DiGraph,
     },
-    /// The graph has `actual` ports, and the statement supplies `expected`
-    /// values for them.
+    /// The graph `body` has `actual` ports, and the statement supplies
+    /// `expected` values for them.
     PortCount {
+        statement: Statement,
         body: DiGraph,
         expected: usize,
         actual: usize,
     },
-    /// The graph has `actual` edge ports, and the statement carries `expected`
-    /// values through them.
+    /// The graph `body` has `actual` edge ports, and the statement carries
+    /// `expected` values through them.
     EdgePortCount {
+        statement: Statement,
         body: DiGraph,
         expected: usize,
         actual: usize,
     },
-    /// The graph yields `actual` values, and the statement expects `expected`
-    /// values.
+    /// The graph `body` yields `actual` values, and the statement expects
+    /// `expected` values.
     YieldCount {
+        statement: Statement,
         body: DiGraph,
         expected: usize,
         actual: usize,
     },
     /// The graph of a `graph.for` has no edge port for the index.
-    MissingIndexPort { body: DiGraph },
-    /// The index port of a `graph.for` has a type that differs from the type of
-    /// `start`.
+    MissingIndexPort { statement: Statement },
+    /// The index port of a `graph.for` has a type that differs from the type
+    /// of `start`.
     IndexPortType {
-        body: DiGraph,
+        statement: Statement,
         expected: T,
         actual: T,
     },
     /// The graph of a `graph.while` yields no stop flag.
-    MissingStopFlag { body: DiGraph },
+    MissingStopFlag { statement: Statement },
 }
 
 impl<T: fmt::Display> fmt::Display for GraphScfError<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ArmPortsDiffer { .. } => write!(f, "the arms of a graph.if have different ports"),
-            Self::PortCount {
-                expected, actual, ..
+            Self::ArmPortsDiffer {
+                statement,
+                then_body,
+                else_body,
             } => write!(
                 f,
-                "the graph has {actual} ports, and the statement supplies {expected} values"
+                "{statement:?} has arms {then_body:?} and {else_body:?} with different ports"
+            ),
+            Self::PortCount {
+                statement,
+                body,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "{statement:?} supplies {expected} values to the {actual} ports of {body:?}"
             ),
             Self::EdgePortCount {
-                expected, actual, ..
+                statement,
+                body,
+                expected,
+                actual,
             } => write!(
                 f,
-                "the graph has {actual} edge ports, and the statement carries {expected} values"
+                "{statement:?} carries {expected} values through the {actual} edge ports of {body:?}"
             ),
             Self::YieldCount {
-                expected, actual, ..
+                statement,
+                body,
+                expected,
+                actual,
             } => write!(
                 f,
-                "the graph yields {actual} values, and the statement expects {expected}"
+                "{statement:?} expects {expected} yields from {body:?}, which yields {actual}"
             ),
-            Self::MissingIndexPort { .. } => {
-                write!(f, "the graph of a graph.for has no index port")
+            Self::MissingIndexPort { statement } => {
+                write!(f, "{statement:?} has a loop graph with no index port")
             }
             Self::IndexPortType {
-                expected, actual, ..
+                statement,
+                expected,
+                actual,
             } => write!(
                 f,
-                "the index port of a graph.for has type {actual}, and start has type {expected}"
+                "{statement:?} starts at type {expected}, and its index port has type {actual}"
             ),
-            Self::MissingStopFlag { .. } => {
-                write!(f, "the graph of a graph.while yields no stop flag")
+            Self::MissingStopFlag { statement } => {
+                write!(f, "{statement:?} has a loop graph that yields no stop flag")
             }
         }
     }
@@ -109,6 +132,7 @@ fn port_types<L: Dialect>(stage: &StageInfo<L>, body: DiGraph) -> Vec<L::Type> {
 /// Check that `body` has `ports` ports, `edges` edge ports and `yields` yields.
 fn check_counts<L: Dialect>(
     stage: &StageInfo<L>,
+    statement: Statement,
     body: DiGraph,
     ports: usize,
     edges: usize,
@@ -117,6 +141,7 @@ fn check_counts<L: Dialect>(
     let info = body.expect_info(stage);
     if info.ports().len() != ports {
         return Err(GraphScfError::PortCount {
+            statement,
             body,
             expected: ports,
             actual: info.ports().len(),
@@ -124,6 +149,7 @@ fn check_counts<L: Dialect>(
     }
     if info.edge_count() != edges {
         return Err(GraphScfError::EdgePortCount {
+            statement,
             body,
             expected: edges,
             actual: info.edge_count(),
@@ -131,6 +157,7 @@ fn check_counts<L: Dialect>(
     }
     if info.yields().len() != yields {
         return Err(GraphScfError::YieldCount {
+            statement,
             body,
             expected: yields,
             actual: info.yields().len(),
@@ -145,6 +172,7 @@ impl<T: CompileTimeValue> If<T> {
     pub fn verify<L: Dialect<Type = T>>(
         &self,
         stage: &StageInfo<L>,
+        statement: Statement,
     ) -> Result<(), GraphScfError<T>> {
         let (then_info, else_info) = (
             self.then_body.expect_info(stage),
@@ -154,13 +182,21 @@ impl<T: CompileTimeValue> If<T> {
             || port_types(stage, self.then_body) != port_types(stage, self.else_body)
         {
             return Err(GraphScfError::ArmPortsDiffer {
+                statement,
                 then_body: self.then_body,
                 else_body: self.else_body,
             });
         }
         let edges = then_info.edge_count();
         for body in [self.then_body, self.else_body] {
-            check_counts(stage, body, self.inputs.len(), edges, self.results.len())?;
+            check_counts(
+                stage,
+                statement,
+                body,
+                self.inputs.len(),
+                edges,
+                self.results.len(),
+            )?;
         }
         Ok(())
     }
@@ -173,16 +209,17 @@ impl<T: CompileTimeValue> For<T> {
     pub fn verify<L: Dialect<Type = T>>(
         &self,
         stage: &StageInfo<L>,
+        statement: Statement,
     ) -> Result<(), GraphScfError<T>> {
         let info = self.body.expect_info(stage);
         let Some(&index) = info.edge_ports().first() else {
-            return Err(GraphScfError::MissingIndexPort { body: self.body });
+            return Err(GraphScfError::MissingIndexPort { statement });
         };
         let expected = self.start.expect_info(stage).ty();
         let actual = SSAValue::from(index).expect_info(stage).ty();
         if expected != actual {
             return Err(GraphScfError::IndexPortType {
-                body: self.body,
+                statement,
                 expected: expected.clone(),
                 actual: actual.clone(),
             });
@@ -190,6 +227,7 @@ impl<T: CompileTimeValue> For<T> {
         let carried = self.results.len();
         check_counts(
             stage,
+            statement,
             self.body,
             1 + self.inputs.len(),
             1 + carried,
@@ -205,12 +243,20 @@ impl<T: CompileTimeValue> While<T> {
     pub fn verify<L: Dialect<Type = T>>(
         &self,
         stage: &StageInfo<L>,
+        statement: Statement,
     ) -> Result<(), GraphScfError<T>> {
         if self.body.expect_info(stage).yields().is_empty() {
-            return Err(GraphScfError::MissingStopFlag { body: self.body });
+            return Err(GraphScfError::MissingStopFlag { statement });
         }
         let carried = self.results.len();
-        check_counts(stage, self.body, self.inputs.len(), carried, 1 + carried)
+        check_counts(
+            stage,
+            statement,
+            self.body,
+            self.inputs.len(),
+            carried,
+            1 + carried,
+        )
     }
 }
 
@@ -219,11 +265,12 @@ impl<T: CompileTimeValue> StructuredControlFlow<T> {
     pub fn verify<L: Dialect<Type = T>>(
         &self,
         stage: &StageInfo<L>,
+        statement: Statement,
     ) -> Result<(), GraphScfError<T>> {
         match self {
-            Self::If(op) => op.verify(stage),
-            Self::For(op) => op.verify(stage),
-            Self::While(op) => op.verify(stage),
+            Self::If(op) => op.verify(stage, statement),
+            Self::For(op) => op.verify(stage, statement),
+            Self::While(op) => op.verify(stage, statement),
         }
     }
 }

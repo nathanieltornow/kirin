@@ -290,9 +290,38 @@ fn while_joins_the_runs_until_the_facts_stop_changing() {
 // Verifier
 // ===========================================================================
 
+/// Return each graph statement of `stage` with its id, found through the
+/// parent of each graph.
+fn graph_statements(
+    stage: &L,
+) -> Vec<(
+    Statement,
+    &kirin_scf::graph::StructuredControlFlow<ArithType>,
+)> {
+    let mut statements: Vec<Statement> = Vec::new();
+    for statement in stage
+        .digraph_arena()
+        .iter()
+        .filter_map(|graph| graph.parent())
+    {
+        if !statements.contains(&statement) {
+            statements.push(statement);
+        }
+    }
+    statements
+        .into_iter()
+        .filter_map(
+            |statement| match statement.expect_info(stage).definition() {
+                GraphScfLanguage::Graph(op) => Some((statement, op)),
+                _ => None,
+            },
+        )
+        .collect()
+}
+
 /// Parse a function `@f(i64, i64) -> i64` with the graph `body` and return the
 /// verifier errors of its graph statements.
-fn verify_errors(body: &str) -> Vec<GraphScfError<ArithType>> {
+fn verify_errors(body: &str) -> Vec<(Statement, GraphScfError<ArithType>)> {
     let source = format!(
         "stage @test fn @f(i64, i64) -> i64;\nspecialize @test fn @f(i64, i64) -> i64 digraph ^g(%c: i64, %x: i64) {{\n{body}\n}}\n"
     );
@@ -300,35 +329,37 @@ fn verify_errors(body: &str) -> Vec<GraphScfError<ArithType>> {
     ParseProgramText::parse(&mut program, &source).expect("program parses");
     let mut errors = Vec::new();
     for stage in program.stages() {
-        for info in stage.statement_arena().iter() {
-            if let GraphScfLanguage::Graph(op) = info.definition()
-                && let Err(error) = op.verify(stage)
-            {
-                errors.push(error);
+        for (statement, op) in graph_statements(stage) {
+            if let Err(error) = op.verify(stage, statement) {
+                errors.push((statement, error));
             }
         }
     }
     errors
 }
 
-/// Assert that the verifier reports exactly one error for `body`, and return
-/// it.
+/// Assert that the verifier reports exactly one error for `body`, that the
+/// error names the broken statement in its message, and return the error.
 fn single_error(body: &str) -> GraphScfError<ArithType> {
     let mut errors = verify_errors(body);
     assert_eq!(errors.len(), 1, "{errors:?}");
-    errors.pop().unwrap()
+    let (statement, error) = errors.pop().unwrap();
+    let message = error.to_string();
+    assert!(message.starts_with(&format!("{statement:?} ")), "{message}");
+    error
 }
 
 #[test]
 fn verifier_accepts_the_valid_program() {
     let program = parse();
+    let mut count = 0;
     for stage in program.stages() {
-        for info in stage.statement_arena().iter() {
-            if let GraphScfLanguage::Graph(op) = info.definition() {
-                op.verify(stage).expect("valid statement");
-            }
+        for (statement, op) in graph_statements(stage) {
+            op.verify(stage, statement).expect("valid statement");
+            count += 1;
         }
     }
+    assert_eq!(count, 6);
 }
 
 #[test]
