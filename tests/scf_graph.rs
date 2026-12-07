@@ -51,6 +51,8 @@ enum GraphScfLanguage {
     Cmp(Cmp<ArithType>),
     #[wraps]
     Scf(graph::StructuredControlFlow<ArithType>),
+    #[wraps]
+    BlockScf(kirin_scf::StructuredControlFlow<ArithType>),
 }
 
 /// Hold every frame that the analysis of this language can push.
@@ -62,6 +64,8 @@ enum AnalysisFrame<V, E> {
     If(AbstractIfFrame<V, E>),
     For(AbstractForFrame<V, E>),
     While(AbstractWhileFrame<V, E>),
+    BlockIf(kirin_scf::AbstractScfIfFrame<V, E>),
+    BlockFor(kirin_scf::AbstractScfForFrame<V, E>),
 }
 
 #[derive(Debug)]
@@ -110,7 +114,7 @@ stage @test fn @once(i64) -> i64;
 stage @test fn @countdown(i64) -> i64;
 
 specialize @test fn @pick(i64, i64) -> i64 digraph ^g0(%c: i64, %x: i64) {
-  %r = if %c (%x) then digraph ^t0(%a: i64) {
+  %r = graph.if %c (%x) then digraph ^t0(%a: i64) {
     %one = constant 1 -> i64;
     %b = add %a, %one -> i64;
     yield %b;
@@ -123,7 +127,7 @@ specialize @test fn @pick(i64, i64) -> i64 digraph ^g0(%c: i64, %x: i64) {
 }
 
 specialize @test fn @same(i64, i64) -> i64 digraph ^g1(%c: i64, %x: i64) {
-  %r = if %c (%x) then digraph ^t1(%a: i64) {
+  %r = graph.if %c (%x) then digraph ^t1(%a: i64) {
     yield %a;
   } else digraph ^e1(%a: i64) {
     yield %a;
@@ -135,7 +139,7 @@ specialize @test fn @sum(i64) -> i64 digraph ^g2(%n: i64) {
   %zero = constant 0 -> i64;
   %one = constant 1 -> i64;
   %ten = constant 10 -> i64;
-  %r = for %zero..%n step %one (%zero, %ten) do digraph ^b2(%i: i64, %acc: i64) capture(%k: i64) {
+  %r = graph.for %zero..%n step %one (%zero, %ten) do digraph ^b2(%i: i64, %acc: i64) capture(%k: i64) {
     %s = add %acc, %i -> i64;
     %t = add %s, %k -> i64;
     yield %t;
@@ -148,14 +152,14 @@ specialize @test fn @keep(i64) -> i64 digraph ^g5(%n: i64) {
   %one = constant 1 -> i64;
   %seven = constant 7 -> i64;
   %ten = constant 10 -> i64;
-  %r = for %zero..%n step %one (%seven, %ten) do digraph ^b5(%i: i64, %acc: i64) capture(%k: i64) {
+  %r = graph.for %zero..%n step %one (%seven, %ten) do digraph ^b5(%i: i64, %acc: i64) capture(%k: i64) {
     yield %k;
   } -> i64;
   yield %r;
 }
 
 specialize @test fn @once(i64) -> i64 digraph ^g3(%x: i64) {
-  %r = while (%x) do digraph ^b3(%v: i64) {
+  %r = graph.while (%x) do digraph ^b3(%v: i64) {
     %stop = constant 1 -> i64;
     %one = constant 1 -> i64;
     %w = add %v, %one -> i64;
@@ -165,7 +169,7 @@ specialize @test fn @once(i64) -> i64 digraph ^g3(%x: i64) {
 }
 
 specialize @test fn @countdown(i64) -> i64 digraph ^g4(%x: i64) {
-  %r = while (%x) do digraph ^b4(%v: i64) {
+  %r = graph.while (%x) do digraph ^b4(%v: i64) {
     %one = constant 1 -> i64;
     %zero = constant 0 -> i64;
     %w = sub %v, %one -> i64;
@@ -198,15 +202,40 @@ fn graph_statements_roundtrip() {
     kirin_test_utils::roundtrip::assert_program_roundtrip::<GraphScfLanguage>(PROGRAM);
 }
 
+/// Check that the graph keywords leave the block keywords free in one language.
+#[test]
+fn graph_and_block_statements_share_a_language() {
+    let source = r#"
+stage @test fn @mixed(i64, i64) -> i64;
+specialize @test fn @mixed(i64, i64) -> i64 digraph ^g9(%c: i64, %x: i64) {
+  %r = graph.if %c (%x) then digraph ^t9(%a: i64) {
+    yield %a;
+  } else digraph ^e9(%a: i64) {
+    yield %a;
+  } -> i64;
+  %s = if %c then block ^bt() {
+    yield %x;
+  } else block ^be() {
+    yield %r;
+  } -> i64;
+  yield %s;
+}
+"#;
+    kirin_test_utils::roundtrip::assert_program_roundtrip::<GraphScfLanguage>(source);
+}
+
 #[test]
 fn graph_statements_print_their_keywords() {
     let printed = parse().sprint();
-    assert!(printed.contains("if %c (%x) then digraph"), "{printed}");
     assert!(
-        printed.contains("for %zero .. %n step %one (%zero, %ten) do digraph"),
+        printed.contains("graph.if %c (%x) then digraph"),
         "{printed}"
     );
-    assert!(printed.contains("while (%x) do digraph"), "{printed}");
+    assert!(
+        printed.contains("graph.for %zero .. %n step %one (%zero, %ten) do digraph"),
+        "{printed}"
+    );
+    assert!(printed.contains("graph.while (%x) do digraph"), "{printed}");
     assert!(printed.contains("capture(%k: i64)"), "{printed}");
 }
 

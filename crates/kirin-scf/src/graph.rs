@@ -13,13 +13,15 @@
 //!
 //! | Operation | Description |
 //! |-----------|-------------|
-//! | `if %c (%x..) then digraph {..} else digraph {..} [-> types]` | Run one arm graph on the inputs |
-//! | `for %lo..%hi step %s (%x..) do digraph {..} [-> types]` | Run the graph once for each index |
-//! | `while (%x..) do digraph {..} [-> types]` | Run the graph until its stop flag is true |
+//! | `graph.if %c (%x..) then digraph {..} else digraph {..} [-> types]` | Run one arm graph on the inputs |
+//! | `graph.for %lo..%hi step %s (%x..) do digraph {..} [-> types]` | Run the graph once for each index |
+//! | `graph.while (%x..) do digraph {..} [-> types]` | Run the graph until its stop flag is true |
 //!
-//! The keywords `if` and `for` are the same as the keywords of the block
-//! statements. If a language holds both dialects, give one of the `#[wraps]`
-//! variants a namespace, such as `#[chumsky(format = "graph")]`.
+//! The wrapper enum [`StructuredControlFlow`] puts the namespace `graph` in
+//! front of each keyword, as `kirin_function::Call` does for `call.named`. A
+//! language can therefore hold the block statements and the graph statements
+//! side by side. If a language wraps a single graph statement directly, that
+//! statement prints as `if`, `for` or `while`.
 
 pub mod interpreter;
 pub use interpreter::{AbstractForFrame, AbstractIfFrame, AbstractWhileFrame};
@@ -31,6 +33,7 @@ use kirin_interpreter::Interpretable;
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Dialect, HasParser, PrettyPrint, Interpretable)]
 #[wraps]
 #[kirin(builders, type = T)]
+#[chumsky(format = "graph")]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum StructuredControlFlow<T: CompileTimeValue> {
     If(If<T>),

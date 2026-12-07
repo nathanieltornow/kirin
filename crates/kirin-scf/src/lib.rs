@@ -21,8 +21,8 @@
 //!
 //! # Graph Bodies
 //!
-//! The [`graph`] module holds `if`, `for` and `while` statements whose bodies
-//! are `DiGraph` dataflow graphs.
+//! The [`graph`] module holds `graph.if`, `graph.for` and `graph.while`, whose
+//! bodies are `DiGraph` dataflow graphs.
 //!
 //! # MLIR Correspondence
 //!
