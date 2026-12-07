@@ -19,12 +19,18 @@
 //! `scf.for` have the `SingleBlock` + `SingleBlockImplicitTerminator<YieldOp>`
 //! traits. A `yield` terminates each body block.
 //!
+//! # Graph Bodies
+//!
+//! The [`graph`] module holds `if`, `for` and `while` statements whose bodies
+//! are `DiGraph` dataflow graphs.
+//!
 //! # MLIR Correspondence
 //!
 //! - `If` ↔ `scf.if`
 //! - `For` ↔ `scf.for`
 //! - `Yield` ↔ `scf.yield`
 
+pub mod graph;
 mod value;
 pub use value::ForLoopValue;
 pub mod interpreter;
