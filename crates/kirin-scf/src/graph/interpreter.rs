@@ -9,14 +9,16 @@
 //!
 //! Each rule hands its frame the statement's [`ShapeCheck`]. On its first
 //! step, the frame runs that check on the engine's walk plan of each graph. If
-//! the statement is malformed, the frame fails with an `InterpreterError` and
-//! the graph never runs. A rule cannot run the check itself: a rule that
-//! bounds its engine on `DiGraphQueries` makes the engine's trait proof
-//! cyclic. The port type checks of `verify` need the stage, so only the
-//! verifier runs them.
+//! the statement is malformed, the frame fails with the [`GraphScfError`] of
+//! the check, which names the statement, and the graph never runs. An engine
+//! that uses these frames therefore gives its error type an
+//! `impl From<GraphScfError<T>>`, where `T` is the type of the language.
+//!
+//! A rule cannot run the check itself: a rule that bounds its engine on
+//! `DiGraphQueries` makes the engine's trait proof cyclic. The frames see no
+//! stage, only walk plans, so only `verify` checks the port types.
 
 use std::collections::VecDeque;
-use std::convert::Infallible;
 use std::marker::PhantomData;
 
 use kirin::prelude::{CompileStage, CompileTimeValue, DiGraph, Lattice, Product, SSAValue};
@@ -29,7 +31,7 @@ use kirin_interpreter::{
     Frame, FrameEffect,
 };
 
-use super::verify::{GraphShape, ShapeCheck};
+use super::verify::{GraphScfError, GraphShape, ShapeCheck};
 use super::{For, If, While};
 use crate::ForLoopValue;
 
@@ -40,12 +42,11 @@ fn result_slots(results: &[kirin::prelude::ResultValue]) -> Product<SSAValue> {
 
 /// Run `check` on the engine's walk plans of its graphs.
 ///
-/// If the check fails, the error becomes an `InterpreterError`, as a block
-/// frame reports a malformed body.
-fn check_shapes<I, E>(interp: &I, stage: CompileStage, check: &ShapeCheck) -> Result<(), E>
+/// If the check fails, return its error in the engine's error type.
+fn check_shapes<I, E, T>(interp: &I, stage: CompileStage, check: &ShapeCheck) -> Result<(), E>
 where
     I: DiGraphQueries<Error = E>,
-    E: From<InterpreterError>,
+    E: From<InterpreterError> + From<GraphScfError<T>>,
 {
     let shapes = check
         .bodies()
@@ -55,9 +56,7 @@ where
             Ok(GraphShape::from_plan(body, &plan))
         })
         .collect::<Result<Vec<_>, E>>()?;
-    check
-        .check::<Infallible>(&shapes)
-        .map_err(|error| E::from(InterpreterError::from(error)))
+    check.check::<T>(&shapes).map_err(E::from)
 }
 
 /// Join `values` into `acc`, or store them if `acc` is empty.
@@ -94,8 +93,8 @@ impl<I, T> Interpretable<I, ForwardEval> for If<T>
 where
     I: SparseForwardInterp,
     I::Value: BranchCondition + PartialEq,
-    I::Error: From<InterpreterError>,
-    I::Frame: From<AbstractGraphScfIfFrame<I::Value, I::Error>>,
+    I::Error: From<InterpreterError> + From<GraphScfError<T>>,
+    I::Frame: From<AbstractGraphScfIfFrame<I::Value, I::Error, T>>,
     T: CompileTimeValue,
 {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
@@ -116,7 +115,7 @@ where
 }
 
 /// Run each remaining arm graph on the inputs, and join the yields of the arms.
-pub struct AbstractGraphScfIfFrame<V, E> {
+pub struct AbstractGraphScfIfFrame<V, E, T> {
     stage: CompileStage,
     env: EnvIndex,
     arms: VecDeque<DiGraph>,
@@ -124,10 +123,10 @@ pub struct AbstractGraphScfIfFrame<V, E> {
     joined: Option<Product<V>>,
     /// Hold the shape check until the first step runs it.
     check: Option<ShapeCheck>,
-    _marker: PhantomData<fn() -> E>,
+    _marker: PhantomData<fn() -> (E, T)>,
 }
 
-impl<V, E> AbstractGraphScfIfFrame<V, E> {
+impl<V, E, T> AbstractGraphScfIfFrame<V, E, T> {
     /// Build a frame that runs each graph in `arms` with `inputs` at its ports.
     /// The first step runs `check` on both arms of the statement.
     pub fn new(
@@ -149,18 +148,18 @@ impl<V, E> AbstractGraphScfIfFrame<V, E> {
     }
 }
 
-impl<I, F, V, E> Frame<I, F> for AbstractGraphScfIfFrame<V, E>
+impl<I, F, V, E, T> Frame<I, F> for AbstractGraphScfIfFrame<V, E, T>
 where
     I: ForwardDataflowFrameEngine<Value = V, Error = E>,
     F: From<AbstractDiGraphFrame<V, E>>,
     V: Clone + PartialEq + Lattice,
-    E: From<InterpreterError>,
+    E: From<InterpreterError> + From<GraphScfError<T>>,
 {
     type Completion = AbstractCompletion<V>;
 
     fn step_into(mut self, interp: &mut I) -> Result<FrameEffect<Self, Self::Completion, F>, E> {
         if let Some(check) = self.check.take() {
-            check_shapes(interp, self.stage, &check)?;
+            check_shapes::<I, E, T>(interp, self.stage, &check)?;
         }
         let Some(arm) = self.arms.pop_front() else {
             return Ok(FrameEffect::Complete(AbstractCompletion::Finished(
@@ -208,8 +207,8 @@ impl<I, T> Interpretable<I, ForwardEval> for For<T>
 where
     I: SparseForwardInterp,
     I::Value: ForLoopValue + PartialEq,
-    I::Error: From<InterpreterError>,
-    I::Frame: From<AbstractGraphScfForFrame<I::Value, I::Error>>,
+    I::Error: From<InterpreterError> + From<GraphScfError<T>>,
+    I::Frame: From<AbstractGraphScfForFrame<I::Value, I::Error, T>>,
     T: CompileTimeValue,
 {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
@@ -240,7 +239,7 @@ where
 /// run follows, and it stops once the facts at the ports stop changing. The
 /// engine joins the facts of every run into the same SSA values, so a value
 /// that changes between runs rises in the lattice.
-pub struct AbstractGraphScfForFrame<V, E> {
+pub struct AbstractGraphScfForFrame<V, E, T> {
     stage: CompileStage,
     env: EnvIndex,
     body: DiGraph,
@@ -258,10 +257,10 @@ pub struct AbstractGraphScfForFrame<V, E> {
     runs: usize,
     entered: bool,
     check: ShapeCheck,
-    _marker: PhantomData<fn() -> E>,
+    _marker: PhantomData<fn() -> (E, T)>,
 }
 
-impl<V: Clone, E> AbstractGraphScfForFrame<V, E> {
+impl<V: Clone, E, T> AbstractGraphScfForFrame<V, E, T> {
     /// Build a frame for a loop whose first index is `start`.
     ///
     /// The first `carried` values of `inputs` fill the edge ports after the
@@ -319,19 +318,19 @@ impl<V: Clone, E> AbstractGraphScfForFrame<V, E> {
     }
 }
 
-impl<I, F, V, E> Frame<I, F> for AbstractGraphScfForFrame<V, E>
+impl<I, F, V, E, T> Frame<I, F> for AbstractGraphScfForFrame<V, E, T>
 where
     I: ForwardDataflowFrameEngine<Value = V, Error = E>,
     F: From<AbstractDiGraphFrame<V, E>>,
     V: Clone + PartialEq + ForLoopValue + Lattice,
-    E: From<InterpreterError>,
+    E: From<InterpreterError> + From<GraphScfError<T>>,
 {
     type Completion = AbstractCompletion<V>;
 
     fn step_into(mut self, interp: &mut I) -> Result<FrameEffect<Self, Self::Completion, F>, E> {
         if !self.entered {
             self.entered = true;
-            check_shapes(interp, self.stage, &self.check)?;
+            check_shapes::<I, E, T>(interp, self.stage, &self.check)?;
             let end = interp.env_read(self.env, self.end)?;
             match self.index()?.loop_condition(&end) {
                 Some(false) => {
@@ -417,8 +416,8 @@ impl<I, T> Interpretable<I, ForwardEval> for While<T>
 where
     I: SparseForwardInterp,
     I::Value: BranchCondition + PartialEq,
-    I::Error: From<InterpreterError>,
-    I::Frame: From<AbstractGraphScfWhileFrame<I::Value, I::Error>>,
+    I::Error: From<InterpreterError> + From<GraphScfError<T>>,
+    I::Frame: From<AbstractGraphScfWhileFrame<I::Value, I::Error, T>>,
     T: CompileTimeValue,
 {
     fn interpret(&self, interp: &mut I) -> Result<I::Effect, I::Error> {
@@ -444,7 +443,7 @@ where
 /// The graph can run any number of times, so the facts at its ports join the
 /// inputs with the yields of every earlier run. The frame stops when a run
 /// yields a true stop flag or leaves the facts at the ports unchanged.
-pub struct AbstractGraphScfWhileFrame<V, E> {
+pub struct AbstractGraphScfWhileFrame<V, E, T> {
     stage: CompileStage,
     env: EnvIndex,
     body: DiGraph,
@@ -458,10 +457,10 @@ pub struct AbstractGraphScfWhileFrame<V, E> {
     done: bool,
     /// Hold the shape check until the first step runs it.
     check: Option<ShapeCheck>,
-    _marker: PhantomData<fn() -> E>,
+    _marker: PhantomData<fn() -> (E, T)>,
 }
 
-impl<V, E> AbstractGraphScfWhileFrame<V, E> {
+impl<V, E, T> AbstractGraphScfWhileFrame<V, E, T> {
     /// Build a frame whose first run receives `inputs`. The first `carried`
     /// inputs fill the edge ports. The first step runs `check`.
     pub fn new(
@@ -487,18 +486,18 @@ impl<V, E> AbstractGraphScfWhileFrame<V, E> {
     }
 }
 
-impl<I, F, V, E> Frame<I, F> for AbstractGraphScfWhileFrame<V, E>
+impl<I, F, V, E, T> Frame<I, F> for AbstractGraphScfWhileFrame<V, E, T>
 where
     I: ForwardDataflowFrameEngine<Value = V, Error = E>,
     F: From<AbstractDiGraphFrame<V, E>>,
     V: Clone + PartialEq + Lattice + BranchCondition,
-    E: From<InterpreterError>,
+    E: From<InterpreterError> + From<GraphScfError<T>>,
 {
     type Completion = AbstractCompletion<V>;
 
     fn step_into(mut self, interp: &mut I) -> Result<FrameEffect<Self, Self::Completion, F>, E> {
         if let Some(check) = self.check.take() {
-            check_shapes(interp, self.stage, &check)?;
+            check_shapes::<I, E, T>(interp, self.stage, &check)?;
         }
         if self.done {
             return Ok(FrameEffect::Complete(AbstractCompletion::Finished(
@@ -532,7 +531,7 @@ where
         let mut yielded = values.into_iter();
         let stop = yielded
             .next()
-            .ok_or_else(|| bad_completion("a while graph yields no stop flag"))?
+            .ok_or_else(|| bad_completion::<E>("a while graph yields no stop flag"))?
             .is_truthy();
         let carried: Product<V> = yielded.collect();
         // The captures stay the same in every run, so the next run receives

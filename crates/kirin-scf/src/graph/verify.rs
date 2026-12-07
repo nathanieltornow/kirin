@@ -121,10 +121,10 @@ impl<T: fmt::Display> fmt::Display for GraphScfError<T> {
 
 impl<T: fmt::Debug + fmt::Display> std::error::Error for GraphScfError<T> {}
 
-/// Report a graph verify error as a framework error, as
-/// `kirin_arith::interpreter::DivisionByZero` does. The message drops the
-/// statement and the counts, because `InterpreterError::Custom` holds a static
-/// string.
+/// Report a graph verify error as a framework error, for an engine whose
+/// error type is `InterpreterError`. The message drops the statement and the
+/// counts, because `InterpreterError::Custom` holds a static string. An engine
+/// with its own error type keeps the full error.
 impl<T> From<GraphScfError<T>> for InterpreterError {
     fn from(error: GraphScfError<T>) -> Self {
         Self::Custom(match error {
