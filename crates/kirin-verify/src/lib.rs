@@ -11,7 +11,7 @@
 //!
 //! `verify` reads one stage, so it checks no call against the signature of its callee.
 //!
-//! The dialects `arith`, `bitwise`, `cf`, `cmp`, `constant`, `function` and `scf` of Kirin have their rules behind the feature `verify`.
+//! The macro `dialect!` of the crate `kirin-dialect` can write the first two parts, from the block `types { linear Qubit; }` and the attribute `#[verify]`. The dialects `arith`, `bitwise`, `cf`, `cmp`, `constant`, `function` and `scf` of Kirin have their rules behind the feature `verify`.
 //!
 //! A language with more rules can call the functions in [`rules`] itself and add its own rules between them.
 //!
@@ -41,6 +41,7 @@
 //! }
 //! ```
 
+mod block;
 mod checker;
 mod facts;
 pub mod rules;
@@ -50,6 +51,7 @@ mod violation;
 
 use kirin_ir::{Dialect, HasCallableBody, HasSignature, StageInfo};
 
+pub use block::{Integer, Slot};
 pub use checker::Checker;
 /// Derive `Verify` from the types in `#[kirin(type = ...)]` and from the statements that `#[wraps]` names.
 pub use kirin_derive_verify::Verify;

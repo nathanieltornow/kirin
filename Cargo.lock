@@ -1092,6 +1092,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "kirin-dialect"
+version = "0.1.0"
+dependencies = [
+ "kirin",
+ "kirin-arith",
+ "kirin-bitwise",
+ "kirin-cmp",
+ "kirin-function",
+ "kirin-python",
+ "kirin-scf",
+ "kirin-verify",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.117",
+]
+
+[[package]]
 name = "kirin-function"
 version = "0.1.0"
 dependencies = [

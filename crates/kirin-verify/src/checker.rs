@@ -1,7 +1,7 @@
 use kirin_ir::{Block, Dialect, GetInfo, SSAKind, SSAValue, Statement};
 
 use crate::facts::Facts;
-use crate::{Verify, VerifyType, View, Violation};
+use crate::{Site, Verify, VerifyType, View, Violation};
 
 impl<L> View<'_, L>
 where
@@ -41,6 +41,14 @@ impl<'a, T: VerifyType> Checker<'a, T> {
         };
         rule(&mut checker);
         checker.found
+    }
+
+    pub(crate) fn record(&mut self, violation: Violation<T>) {
+        self.found.push(violation);
+    }
+
+    pub(crate) fn site(&self) -> Site {
+        self.facts.site(self.statement)
     }
 
     pub fn ty(&self, value: impl Into<SSAValue>) -> T {
@@ -94,7 +102,7 @@ impl<'a, T: VerifyType> Checker<'a, T> {
         }
     }
 
-    /// Require each value to fit the type next to it.
+    /// Require each value to fit the type next to it, such as the pairs that `value_types` of `dialect!` returns.
     pub fn declared(&mut self, values: impl IntoIterator<Item = (SSAValue, T)>) {
         for (value, expected) in values {
             self.expect(value, expected);

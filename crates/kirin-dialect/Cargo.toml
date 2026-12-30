@@ -1,0 +1,23 @@
+[package]
+rust-version.workspace = true
+name = "kirin-dialect"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
+
+[dev-dependencies]
+kirin.workspace = true
+kirin-arith = { workspace = true, features = ["python", "verify"] }
+kirin-bitwise = { workspace = true, features = ["python", "verify"] }
+kirin-cmp = { workspace = true, features = ["python", "verify"] }
+kirin-function = { workspace = true, features = ["python", "verify"] }
+kirin-python.workspace = true
+kirin-scf = { workspace = true, features = ["python", "verify"] }
+kirin-verify.workspace = true

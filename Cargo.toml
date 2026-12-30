@@ -26,6 +26,7 @@ members = [
   "crates/kirin-derive-toolkit",
   "crates/kirin-derive-verify",
   "crates/kirin-derive-wildcard",
+  "crates/kirin-dialect",
   "crates/kirin-function",
   "crates/kirin-interpreter",
   "crates/kirin-interval",
@@ -103,6 +104,7 @@ kirin-derive-python = { path = "crates/kirin-derive-python", version = "0.1.0" }
 kirin-derive-toolkit = { path = "crates/kirin-derive-toolkit", version = "0.1.0" }
 kirin-derive-verify = { path = "crates/kirin-derive-verify", version = "0.1.0" }
 kirin-derive-wildcard = { path = "crates/kirin-derive-wildcard", version = "0.1.0" }
+kirin-dialect = { path = "crates/kirin-dialect", version = "0.1.0" }
 kirin-function = { path = "crates/kirin-function", version = "0.1.0" }
 kirin-interpreter = { path = "crates/kirin-interpreter", version = "0.1.0" }
 kirin-interval = { path = "crates/kirin-interval", version = "0.1.0" }

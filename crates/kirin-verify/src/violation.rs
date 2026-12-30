@@ -61,4 +61,6 @@ pub enum Violation<T: CompileTimeValue> {
     Uses { value: Named, ty: T, uses: usize },
     #[error("The block {block} has no terminator.")]
     NoTerminator { block: String },
+    #[error("At {statement}, {condition}.")]
+    Condition { statement: Site, condition: String },
 }

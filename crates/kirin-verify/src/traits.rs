@@ -6,7 +6,7 @@ use crate::Checker;
 
 /// Describe the types of a language to the checker.
 ///
-/// The methods with the names of type classes, such as [`is_number`](Self::is_number), let one rule work for many languages. The rules of Kirin's own dialects use them.
+/// The methods with the names of type classes, such as [`is_number`](Self::is_number), let one rule work for many languages. The rules of Kirin's own dialects use them, and so do conditions such as `where T.is_number()` in `dialect!`. The block `types { integer Int; bool Bool; }` of `dialect!` writes them.
 pub trait VerifyType: CompileTimeValue {
     /// Return true if a program must use each value of this type exactly once.
     fn is_linear(&self) -> bool {
