@@ -22,6 +22,8 @@ pub mod call;
 pub mod function;
 pub mod inline;
 pub mod lambda;
+#[cfg(feature = "python")]
+mod python;
 pub mod ret;
 #[cfg(feature = "verify")]
 mod verify;

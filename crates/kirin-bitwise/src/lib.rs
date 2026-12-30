@@ -44,6 +44,8 @@
 mod checked_ops;
 pub mod interpreter;
 
+#[cfg(feature = "python")]
+mod python;
 #[cfg(feature = "verify")]
 mod verify;
 

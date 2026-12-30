@@ -1,6 +1,8 @@
 pub mod interpreter;
 mod text;
 
+#[cfg(feature = "python")]
+mod python;
 #[cfg(feature = "verify")]
 mod verify;
 

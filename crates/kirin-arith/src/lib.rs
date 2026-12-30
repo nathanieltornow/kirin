@@ -47,6 +47,8 @@ pub mod interpreter;
 
 mod types;
 
+#[cfg(feature = "python")]
+mod python;
 #[cfg(feature = "verify")]
 mod verify;
 

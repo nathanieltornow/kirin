@@ -2,6 +2,8 @@ pub mod interpreter;
 mod value;
 pub use value::CompareValue;
 
+#[cfg(feature = "python")]
+mod python;
 #[cfg(feature = "verify")]
 mod verify;
 

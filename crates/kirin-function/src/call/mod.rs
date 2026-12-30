@@ -85,6 +85,19 @@ pub mod call_build_result {
     }
 }
 
+#[cfg(feature = "python")]
+impl<T: CompileTimeValue> CallNamed<T> {
+    pub(crate) fn new(target: Symbol, args: Vec<SSAValue>, results: Vec<ResultValue>) -> Self {
+        Self {
+            target,
+            args,
+            results,
+            compile_stage: None,
+            marker: std::marker::PhantomData,
+        }
+    }
+}
+
 pub trait CallLike<T: CompileTimeValue>: for<'a> HasArguments<'a> + for<'a> HasResults<'a> {
     type Target: Copy;
 

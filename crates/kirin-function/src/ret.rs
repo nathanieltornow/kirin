@@ -4,6 +4,7 @@ use kirin::prelude::*;
 #[kirin(terminator, builders, type = T)]
 #[chumsky(format = "$ret[ {values}]")]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "python", derive(kirin_python::PyLower), python(return))]
 pub struct Return<T: CompileTimeValue> {
     pub(crate) values: Vec<SSAValue>,
     #[kirin(default)]

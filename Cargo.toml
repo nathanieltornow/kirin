@@ -22,6 +22,7 @@ members = [
   "crates/kirin-derive-interpreter",
   "crates/kirin-derive-ir",
   "crates/kirin-derive-prettyless",
+  "crates/kirin-derive-python",
   "crates/kirin-derive-toolkit",
   "crates/kirin-derive-verify",
   "crates/kirin-derive-wildcard",
@@ -33,6 +34,7 @@ members = [
   "crates/kirin-lexer",
   "crates/kirin-analyses/kirin-liveness",
   "crates/kirin-prettyless",
+  "crates/kirin-python",
   "crates/kirin-rewrite",
   "crates/kirin-scf",
   "crates/kirin-struct",
@@ -97,6 +99,7 @@ kirin-derive-chumsky = { path = "crates/kirin-derive-chumsky", version = "0.1.0"
 kirin-derive-interpreter = { path = "crates/kirin-derive-interpreter", version = "0.1.0" }
 kirin-derive-ir = { path = "crates/kirin-derive-ir", version = "0.1.0" }
 kirin-derive-prettyless = { path = "crates/kirin-derive-prettyless", version = "0.1.0" }
+kirin-derive-python = { path = "crates/kirin-derive-python", version = "0.1.0" }
 kirin-derive-toolkit = { path = "crates/kirin-derive-toolkit", version = "0.1.0" }
 kirin-derive-verify = { path = "crates/kirin-derive-verify", version = "0.1.0" }
 kirin-derive-wildcard = { path = "crates/kirin-derive-wildcard", version = "0.1.0" }
@@ -108,6 +111,7 @@ kirin-ir = { path = "crates/kirin-ir", version = "0.1.0" }
 kirin-lexer = { path = "crates/kirin-lexer", version = "0.1.0" }
 kirin-liveness = { path = "crates/kirin-analyses/kirin-liveness", version = "0.1.0" }
 kirin-prettyless = { path = "crates/kirin-prettyless", version = "0.1.0" }
+kirin-python = { path = "crates/kirin-python", version = "0.1.0" }
 kirin-rewrite = { path = "crates/kirin-rewrite", version = "0.1.0" }
 kirin-scf = { path = "crates/kirin-scf", version = "0.1.0" }
 kirin-struct = { path = "crates/kirin-struct", version = "0.1.0" }

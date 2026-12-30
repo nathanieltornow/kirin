@@ -10,6 +10,7 @@ kirin = { workspace = true }
 kirin-interpreter = { workspace = true, features = ["derive"] }
 smallvec = { workspace = true }
 kirin-verify = { workspace = true, optional = true }
+kirin-python = { workspace = true, optional = true }
 
 [dev-dependencies]
 kirin-arith = { workspace = true }
@@ -18,6 +19,8 @@ kirin-constant = { workspace = true }
 kirin-test-types = { path = "../kirin-test-types" }
 
 [features]
+# Lower `def` and `return` of a Python function to this dialect.
+python = ["dep:kirin-python"]
 # Let `kirin-verify` check a program that uses this dialect.
 verify = ["dep:kirin-verify"]
 serde = ["dep:serde", "kirin/serde"]

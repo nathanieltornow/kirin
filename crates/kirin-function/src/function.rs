@@ -14,5 +14,5 @@ pub struct Function<T: CompileTimeValue> {
     pub(crate) body: CFG,
     pub(crate) sig: Signature<T>,
     #[kirin(default)]
-    marker: std::marker::PhantomData<T>,
+    pub(crate) marker: std::marker::PhantomData<T>,
 }

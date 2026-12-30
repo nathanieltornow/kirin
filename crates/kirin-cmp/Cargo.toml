@@ -8,12 +8,15 @@ edition = "2024"
 serde = { workspace = true, optional = true }
 kirin.workspace = true
 kirin-interpreter = { workspace = true }
+kirin-python = { workspace = true, optional = true }
 kirin-verify = { workspace = true, optional = true }
 
 [dev-dependencies]
 kirin-test-types = { path = "../kirin-test-types" }
 
 [features]
+# Lower the comparisons of a Python function to this dialect.
+python = ["dep:kirin-python", "dep:kirin-verify"]
 # Let `kirin-verify` check a program that uses this dialect.
 verify = ["dep:kirin-verify"]
 serde = ["dep:serde", "kirin/serde"]
