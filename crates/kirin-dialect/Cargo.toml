@@ -18,6 +18,9 @@ kirin-arith = { workspace = true, features = ["python", "verify"] }
 kirin-bitwise = { workspace = true, features = ["python", "verify"] }
 kirin-cmp = { workspace = true, features = ["python", "verify"] }
 kirin-function = { workspace = true, features = ["python", "verify"] }
+kirin-interpreter = { workspace = true, features = ["derive"] }
 kirin-python.workspace = true
+kirin-rewrite.workspace = true
 kirin-scf = { workspace = true, features = ["python", "verify"] }
 kirin-verify.workspace = true
+kirin-wildcard.workspace = true

@@ -19,6 +19,8 @@ impl Parse for Attrs {
                 attrs.python.push(python(&attr.meta)?);
             } else if attr.path().is_ident("verify") {
                 attrs.verify = Some(verify(&attr.meta)?);
+            } else if attr.path().is_ident("forward") {
+                attrs.forward = Some(forward(&attr.meta)?);
             } else {
                 attrs.item.push(attr);
             }
@@ -65,6 +67,19 @@ fn verify(meta: &Meta) -> Result<Verify> {
         _ => Some(meta.require_list()?.parse_args()?),
     };
     Ok(Verify { rule })
+}
+
+fn forward(meta: &Meta) -> Result<Forward> {
+    match meta {
+        Meta::Path(_) => Ok(Forward::Derive),
+        Meta::List(list) if list.parse_args::<Ident>().is_ok_and(|arg| arg == "skip") => {
+            Ok(Forward::Skip)
+        }
+        _ => Err(Error::new_spanned(
+            meta,
+            "Write `#[forward]` or `#[forward(skip)]`.",
+        )),
+    }
 }
 
 impl Parse for Traits {

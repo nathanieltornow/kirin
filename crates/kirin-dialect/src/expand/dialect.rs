@@ -24,7 +24,8 @@ pub fn expand(dialect: &Dialect) -> Result<TokenStream> {
         .map(|statement| dialect.statement(statement))
         .collect::<Result<Vec<_>>>()?;
     let wrapper = dialect.wrapper()?;
-    Ok(quote! { #types #(#statements)* #wrapper })
+    let rewrites = dialect.rewrites()?;
+    Ok(quote! { #types #(#statements)* #wrapper #rewrites })
 }
 
 impl Dialect {
@@ -92,6 +93,7 @@ impl Dialect {
         };
         let methods = methods::of_struct(self, statement);
         let verify = self.verify_struct(statement)?;
+        let forward = self.forward_struct(statement)?;
         let (_, _, where_clause) = self.generics.split_for_impl();
         let generics = &self.generics;
         Ok(quote! {
@@ -108,6 +110,8 @@ impl Dialect {
             #methods
 
             #verify
+
+            #forward
         })
     }
 
@@ -164,6 +168,7 @@ impl Dialect {
         });
         let methods = methods::of_enum(self);
         let verify = self.verify_enum()?;
+        let forward = self.forward_enum();
         Ok(quote! {
             #derives
             #(#libraries)*
@@ -174,6 +179,8 @@ impl Dialect {
             #methods
 
             #verify
+
+            #forward
         })
     }
 }

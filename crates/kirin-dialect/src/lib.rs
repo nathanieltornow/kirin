@@ -5,11 +5,14 @@ mod classes;
 mod condition;
 mod expand;
 mod family;
+mod forward;
 mod generics;
+mod language;
 mod methods;
 mod parse;
 mod python;
 mod python_types;
+mod rewrite;
 mod rule;
 mod statement;
 mod syntax;
@@ -150,6 +153,30 @@ use syn::parse_macro_input;
 ///
 /// The lowering copies the body to each call. The body can call every operation of the language.
 ///
+/// # Analysis rules
+///
+/// `#[forward]` on the dialect writes the rule `Interpretable<_, ForwardEval>` of each statement, which needs the crate `kirin-interpreter`. The result of an `update` operand keeps the fact of the operand. A result such as `-> Bool = unknown` gets the fact `HasTop::top()`, and every other result needs this mark. `#[forward(skip)]` leaves out one statement, whose rule you then write in Rust.
+///
+/// # Rewrite rules
+///
+/// ```ignore
+/// rewrite cancel {
+///     x(x(q)) => q;
+///     cx(cx(c, t)) => (c, t);
+/// }
+/// rewrite merge<L: From<Arith<Ty>>> {
+///     rx(b, rx(a, q)) => rx(sum(a, b), q);
+/// }
+/// ```
+///
+/// A block after the statements defines a function on the dialect, such as `Gate::cancel(stage)`, that returns its rules for a `RuleSet` of `kirin-rewrite`. This part also needs the crate `kirin-wildcard`.
+///
+/// - The left side matches statements of the dialect, and `_` matches any value. A statement with several results fills several operands.
+/// - The right side gives one value for each result of the outer statement. A name that is no keyword calls a function `fn sum(rewriter: &mut Rewriter<'_, L>, at: InsertionPoint, a: SSAValue, b: SSAValue) -> Result<SSAValue, RewriteError>`.
+/// - A variable name cannot start with `__`. Both sides use a value of a `linear` type once, and each new value has the type of the value that it replaces. The macro checks this for the types that the dialect names, such as `Token`, with the `types` block of the same dialect.
+/// - Every statement in a rule must be `pure`, with only single operands and results. The cleanup of the `RewriteDriver` then erases the old statements.
+/// - The parameter `L` stands for the language, and a block needs it only for extra bounds.
+///
 /// # Other attributes
 ///
 /// Every other attribute goes to the item that it precedes. `#[each(...)]` on the dialect puts the attribute inside the parentheses on every generated type.
@@ -159,6 +186,29 @@ use syn::parse_macro_input;
 pub fn dialect(input: TokenStream) -> TokenStream {
     let dialect = parse_macro_input!(input as syntax::Dialect);
     match expand::expand(&dialect) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.into_compile_error().into(),
+    }
+}
+
+/// Define a language: the enum of its dialects, its stage and the type of its programs.
+///
+/// ```ignore
+/// language! {
+///     /// Hold one statement of a toy program.
+///     #[python]
+///     #[verify]
+///     #[derive(Interpretable)]
+///     pub language Toy: Ty = Function<Ty> + Return<Ty> + Tokens(TokenOp) in stage "main";
+/// }
+/// ```
+///
+/// The macro defines three types. `Toy` has one variant for each dialect, `ToyStage` holds the stage `@main`, and `ToyProgram` is a program with that stage. The variant has the name of its type, and `Tokens(TokenOp)` sets another name.
+///
+/// The attributes `#[python]`, `#[verify]` and `#[each(...)]` mean the same as on a dialect. With `#[derive(Interpretable)]`, the stage derives `InterpDispatch`. `#[verify(rule)]` or `#[python(skip)]` before a part acts on that part, as on a `wrap` line.
+#[proc_macro]
+pub fn language(input: TokenStream) -> TokenStream {
+    match parse_macro_input!(input as language::Language).expand() {
         Ok(tokens) => tokens.into(),
         Err(error) => error.into_compile_error().into(),
     }

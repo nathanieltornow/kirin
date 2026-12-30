@@ -4,18 +4,36 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Expr, Ident, Result, Token, bracketed, parenthesized, token};
 
+use super::kw;
 use crate::syntax::*;
 
-/// Parse a result such as `Bool`, or named results such as `(qubit: Qubit)`.
-pub fn results(input: ParseStream) -> Result<Vec<(Ident, ValueType)>> {
-    if input.peek(token::Paren) {
+type Results = Vec<(Ident, ValueType)>;
+
+/// Parse a result such as `Bool`, or named results such as `(qubit: Qubit)`. The second list names each result with `= unknown`.
+pub fn results(input: ParseStream) -> Result<(Results, Vec<Ident>)> {
+    let output = |input: ParseStream| Ok((named_type(input)?, unknown(input)?));
+    let outputs: Vec<_> = if input.peek(token::Paren) {
         let content;
         parenthesized!(content in input);
-        let results = content.parse_terminated(named_type, Token![,])?;
-        return Ok(results.into_iter().collect());
+        let outputs = content.parse_terminated(output, Token![,])?;
+        outputs.into_iter().collect()
+    } else {
+        let name = Ident::new("result", input.span());
+        vec![((name, input.parse()?), unknown(input)?)]
+    };
+    let marked = outputs.iter().filter(|(_, unknown)| *unknown);
+    let marked = marked.map(|((name, _), _)| name.clone()).collect();
+    let results = outputs.into_iter().map(|(result, _)| result).collect();
+    Ok((results, marked))
+}
+
+fn unknown(input: ParseStream) -> Result<bool> {
+    let found = input.peek(Token![=]);
+    if found {
+        input.parse::<Token![=]>()?;
+        input.parse::<kw::unknown>()?;
     }
-    let name = Ident::new("result", input.span());
-    Ok(vec![(name, input.parse()?)])
+    Ok(found)
 }
 
 pub fn named_type(input: ParseStream) -> Result<(Ident, ValueType)> {

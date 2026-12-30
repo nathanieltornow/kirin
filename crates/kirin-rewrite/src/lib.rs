@@ -29,10 +29,12 @@
 #![forbid(unsafe_code)]
 
 mod driver;
+mod place;
 mod rule;
 
 pub use driver::{DriverError, RewriteDriver, RewriteSummary};
 pub use kirin_wildcard::{ActionFn, CheckFn, NativeError, NativeFailure, NativeValue, PatternRule};
+pub use place::{before, is_read};
 pub use rule::{
     BlockRule, CheckedRule, NativeRule, RuleError, RuleErrorKind, RuleSet, StatementRule,
 };

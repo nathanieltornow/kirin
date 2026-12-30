@@ -36,13 +36,16 @@ impl Parse for Dialect {
         }
         let mut statements = Vec::new();
         let mut wrapped = Vec::new();
+        let mut rewrites = Vec::new();
         while !body.is_empty() {
             let attrs = Attrs::parse(&body)?;
             if let Some(each) = attrs.each.first() {
                 let message = "Only a dialect can have `#[each(...)]`.";
                 return Err(Error::new_spanned(each, message));
             }
-            if body.peek(kw::wrap) && !body.peek2(token::Paren) {
+            if body.peek(kw::rewrite) && body.peek2(Ident) {
+                rewrites.push(RewriteBlock::parse(&body, attrs)?);
+            } else if body.peek(kw::wrap) && !body.peek2(token::Paren) {
                 wrapped.push(Wrapped::parse(&body, attrs)?);
             } else {
                 statements.push(Statement::parse(&body, attrs)?);
@@ -62,6 +65,7 @@ impl Parse for Dialect {
             aliases,
             statements,
             wrapped,
+            rewrites,
         })
     }
 }

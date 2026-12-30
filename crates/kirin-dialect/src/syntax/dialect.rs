@@ -1,5 +1,7 @@
 use syn::{Attribute, Expr, Generics, Ident, Pat, Path, Type, Visibility};
 
+use super::RewriteBlock;
+
 pub struct Dialect {
     pub attrs: Attrs,
     pub vis: Visibility,
@@ -13,6 +15,7 @@ pub struct Dialect {
     pub aliases: Vec<Alias>,
     pub statements: Vec<Statement>,
     pub wrapped: Vec<Wrapped>,
+    pub rewrites: Vec<RewriteBlock>,
 }
 
 /// Hold one line of the `types` block.
@@ -67,6 +70,14 @@ pub struct Attrs {
     /// Hold each `#[python(...)]`, one for each Python form.
     pub python: Vec<Python>,
     pub verify: Option<Verify>,
+    pub forward: Option<Forward>,
+}
+
+/// Tell whether the macro writes the forward rule of each statement, or leaves out the statement.
+#[derive(Clone, Copy)]
+pub enum Forward {
+    Derive,
+    Skip,
 }
 
 /// Hold `#[verify]`, with the path of the extra rule in `#[verify(rule)]`.
@@ -102,6 +113,8 @@ pub struct Statement {
     pub params: Vec<Param>,
     pub bodies: Vec<Body>,
     pub results: Vec<(Ident, ValueType)>,
+    /// Hold the name of each result with `= unknown`.
+    pub unknown: Vec<Ident>,
     pub conditions: Vec<Condition>,
     /// Hold true for `-> !`, which marks a terminator that stops the program.
     pub never_returns: bool,

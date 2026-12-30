@@ -43,7 +43,7 @@ impl Statement {
             bodies.extend(Punctuated::<Body, Token![,]>::parse_terminated(&content)?);
         }
         let mut never_returns = false;
-        let mut results = Vec::new();
+        let (mut results, mut unknown) = (Vec::new(), Vec::new());
         if input.peek(Token![->]) {
             input.parse::<Token![->]>()?;
             if input.peek(Token![!]) {
@@ -54,7 +54,7 @@ impl Statement {
                 }
                 never_returns = true;
             } else {
-                results = value::results(input)?;
+                (results, unknown) = value::results(input)?;
             }
         }
         let mut conditions = Vec::new();
@@ -79,6 +79,7 @@ impl Statement {
             params: params.into_iter().collect(),
             bodies,
             results,
+            unknown,
             conditions,
             never_returns,
         })

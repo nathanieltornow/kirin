@@ -46,9 +46,59 @@ fn a_wrong_definition_gives_an_error() {
     assert_fails("#[format = \"for\"] wrap For(For);", "keeps its own format");
     assert_fails("run(values: [[Int]]);", "A list holds one type");
     assert_fails(
+        "read() -> Int = unknown;",
+        "Put `#[forward]` on the dialect",
+    );
+    assert_fails(
         "#[python(library = \"\")] run();",
         "Put `#[python]` on the dialect",
     );
+}
+
+#[test]
+fn a_statement_without_a_known_analysis_rule_gives_an_error() {
+    for (statement, message) in [
+        ("read() -> Int;", "needs a fact about `result`"),
+        ("terminator stop();", "owns or ends a block"),
+        ("#[forward] run();", "takes only `#[forward(skip)]`"),
+    ] {
+        let source = format!("#[forward] dialect Op: Ty {{ {statement} }}");
+        let dialect = syn::parse_str::<Dialect>(&source).expect("the grammar accepts it");
+        let error = expand(&dialect).expect_err("the definition is wrong");
+        assert!(error.to_string().contains(message), "{error}");
+    }
+}
+
+#[test]
+fn a_wrong_rewrite_rule_gives_an_error() {
+    let statements = "types { linear Token; } type Same = Ty::Int; type Count = Ty::Count; pure test(n: Int) -> Flag; pure same(n: Same) -> Count; pure x(update q: Token); pure cx(update c: Token, update t: Token); reset(update q: Token);";
+    for (rule, message) in [
+        ("q => q;", "starts with a statement"),
+        ("y(q) => q;", "no statement of this dialect"),
+        ("x(q, r) => q;", "takes 1 operands, and the rule gives 2"),
+        (
+            "cx(c, t) => c;",
+            "gives 2 values, and the rule replaces them with 1",
+        ),
+        ("x(q) => r;", "no variable `r`"),
+        ("x(q) => _;", "Only a pattern"),
+        ("reset(reset(q)) => q;", "only if the statement is `pure`"),
+        ("x(__q) => __q;", "start with `__`"),
+        ("cx(a, b) => (a, a);", "Use the linear value `a` once"),
+        ("cx(a, a) => (a, a);", "Use the linear value `a` once"),
+        ("cx(a, _) => cx(a, a);", "`_` drops a linear value"),
+        (
+            "test(n) => n;",
+            "`Int` where the rule needs the type `Flag`",
+        ),
+        (
+            "test(n) => test(test(n));",
+            "`Flag` where the rule needs the type `Int`",
+        ),
+        ("test(n) => same(n);", "`Count`"),
+    ] {
+        assert_fails(&format!("{statements} rewrite rules {{ {rule} }}"), message);
+    }
 }
 
 #[test]
