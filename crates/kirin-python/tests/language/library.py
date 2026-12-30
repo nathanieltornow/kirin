@@ -11,3 +11,9 @@ def paint_twice(coats, token):
 
 def endless(token):
     endless(token)
+
+
+def recount(token):
+    while flip():
+        red(1, token)
+    return count(new())

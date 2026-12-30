@@ -54,6 +54,22 @@ fn a_function_can_return_its_argument_and_consume_another() {
 }
 
 #[test]
+fn a_function_without_a_return_gives_none() {
+    assert_calls(
+        "def helper(t: Token, side: bool):\n    if side:\n        red(1, t)",
+        "def main():\n    t = new()\n    for _ in range(3):\n        helper(t, flip())\n    return t",
+        (
+            "(Token, Bool) -> Token",
+            "{ ^helper(%t: Token, %s: Bool) { %r = when %s (%t) then block ^t(%x: Token) { %y = paint red 1 %x; yield %y; } else block ^e(%u: Token) { yield %u; } -> Token; ret %r; } }",
+        ),
+        (
+            "() -> Token",
+            "{ ^main() { %t = new; %l = int 0; %h = int 3; %s = int 1; %r = for %l..%h step %s iter_args(%t) do block ^l(%i: Int, %x: Token) { %f = flip; %y = call.named @helper(%x, %f) -> Token; yield %y; } -> Token; ret %r; } }",
+        ),
+    );
+}
+
+#[test]
 fn a_wrong_parameter_or_call_gives_an_error() {
     assert_fails("def main(t):\n    pass\n", 1, "needs a type");
     assert_fails("def main(t: Ghost):\n    pass\n", 1, "no type `Ghost`");

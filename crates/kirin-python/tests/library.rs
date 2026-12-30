@@ -26,6 +26,19 @@ fn a_call_changes_an_element_of_a_linear_array() {
 }
 
 #[test]
+fn a_function_can_hold_a_loop_and_return_after_it() {
+    let source = "t = new()\nif flip():\n    n = recount(t)\nreturn t";
+    let text = support::program(&format!(
+        "def main():\n    {}\n",
+        source.replace('\n', "\n    ")
+    ));
+    assert!(
+        kirin::prelude::ProgramPrintExt::sprint(&text.expect("the source lowers"))
+            .contains("until")
+    );
+}
+
+#[test]
 fn an_error_in_the_function_has_the_line_of_the_call() {
     assert_body_fails(
         "n = count(new())\ntokens(n)",

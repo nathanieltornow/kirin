@@ -45,6 +45,16 @@ impl<L: PyLanguage> Lowering<'_, '_, L> {
                 let value = self.binary(assign.op, value, operand)?;
                 self.assign(&assign.target, value)?;
             }
+            Stmt::While(stmt) => self.while_statement(stmt)?,
+            Stmt::If(branch) => {
+                return self.if_statement(&branch.test, &branch.body, &branch.elif_else_clauses);
+            }
+            Stmt::For(counted) => return self.for_statement(counted),
+            Stmt::Return(_) if self.depth > 0 => {
+                return Err(LowerError::new(
+                    "A `return` inside a run-time `if`, `for` or `while` is not supported.",
+                ));
+            }
             Stmt::Return(ret) => {
                 let value = match &ret.value {
                     Some(value) => self.expr(value)?,

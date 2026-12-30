@@ -1,4 +1,4 @@
-//! Check the IR of operators, indexing, and lists.
+//! Check the IR of operators, indexing, lists and `while`.
 
 mod support;
 
@@ -11,6 +11,13 @@ fn an_operator_on_run_time_values_becomes_a_statement() {
         "Int",
         "%t = new; %n = count %t; %six = int 6; %a = add %n, %six -> Int; %b = sub %a, %n -> Int;
          %c = neg %b -> Int; %d = mul %c, %n -> Int; ret %d;",
+    );
+    assert_body(
+        "n = count(new())\nif 3 < n:\n    n = 0\nreturn n",
+        "Int",
+        "%t = new; %n = count %t; %three = int 3; %c = lt %three, %n -> Bool;
+         %r = when %c () then block ^t() { %z = int 0; yield %z; } else block ^e() { yield %n; } -> Int;
+         ret %r;",
     );
 }
 
@@ -32,6 +39,43 @@ fn a_result_type_can_follow_from_an_operand() {
         "Int, Bool",
         "%n = int 3; %a = copy %n -> Int; %f = flip; %b = copy %f -> Bool; ret %a, %b;",
     );
+}
+
+#[test]
+fn a_while_tests_first_and_then_repeats() {
+    assert_body(
+        "t, go = new(), flip()\nwhile go:\n    red(1, t)\n    go = flip()\nreturn t",
+        "Token",
+        "%a = new; %f = flip;
+         %r, %s = when %f (%a) then block ^t(%x: Token) {
+             %k, %u = until (%f, %x) block ^l(%g: Bool, %y: Token) {
+                 %z = paint red 1 %y; %h = flip; %n = negate %h; yield %n, %h, %z;
+             } -> Bool, Token;
+             yield %u, %k;
+         } else block ^e(%v: Token) { yield %v, %f; } -> Token, Bool;
+         ret %r;",
+    );
+}
+
+#[test]
+fn a_while_with_a_true_test_repeats_without_an_if() {
+    assert_body(
+        "n = 0\nwhile n < 3:\n    n += 1\nreturn n",
+        "Int",
+        "%z = int 0;
+         %r = until (%z) block ^l(%n: Int) {
+             %one = int 1; %m = add %n, %one -> Int; %three = int 3; %c = lt %m, %three -> Bool;
+             %s = negate %c; yield %s, %m;
+         } -> Int;
+         ret %r;",
+    );
+    assert_body(
+        "while False:\n    n = 1\nreturn 2",
+        "Int",
+        "%n = int 2; ret %n;",
+    );
+    assert_body_fails("while True:\n    n = 1", 1, "never ends");
+    assert_body_fails("while new():\n    n = 1", 1, "must be a condition");
 }
 
 #[test]

@@ -23,6 +23,18 @@ fn an_operation_can_use_two_elements() {
 }
 
 #[test]
+fn a_loop_carries_the_array_and_a_call_changes_an_element() {
+    let helper = "def helper(t: Token):\n    red(1, t)";
+    let main =
+        "def main(t: kernels.Tray[2], n: int):\n    for i in range(n):\n        helper(t[i])";
+    assert_lowers(
+        &format!("{helper}\n\n{main}\n"),
+        "stage @main fn @helper(Token) -> Token; specialize @main fn @helper(Token) -> Token { ^helper(%t: Token) { %a = paint red 1 %t; ret %a; } }
+         stage @main fn @main(Tray, Int) -> Tray; specialize @main fn @main(Tray, Int) -> Tray { ^main(%t: Tray, %n: Int) { %l = int 0; %s = int 1; %r = for %l..%n step %s iter_args(%t) do block ^b(%i: Int, %x: Tray) { %y, %e = lend %x, %i; %f = call.named @helper(%e) -> Token; %z = put %y, %i, %f; yield %z; } -> Tray; ret %r; } }",
+    );
+}
+
+#[test]
 fn an_array_keeps_each_element() {
     assert_body_fails(
         "t = make_tray()\ncount(t[0])",

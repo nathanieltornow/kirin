@@ -104,11 +104,12 @@ impl<L: PyLanguage> Lowering<'_, '_, L> {
         let names = std::mem::replace(&mut self.names, names.collect());
         let locals = std::mem::replace(&mut self.locals, locals(&function.body));
         let resolver = std::mem::replace(&mut self.resolver, &library.operations as &dyn Resolver);
+        let depth = std::mem::replace(&mut self.depth, 0);
         self.expansions.push(name.to_string());
         let flow = self.body(&function.body);
         self.expansions.pop();
         (self.names, self.locals) = (names, locals);
-        self.resolver = resolver;
+        (self.resolver, self.depth) = (resolver, depth);
         match flow {
             Ok(Flow::Return(value, _)) => Ok(Some(value)),
             Ok(Flow::Next) => Ok(Some(PyValue::Literal(Literal::None))),

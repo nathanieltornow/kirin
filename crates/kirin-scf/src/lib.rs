@@ -51,6 +51,7 @@ mod tests;
 #[kirin(builders, type = T)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "verify", derive(kirin_verify::Verify))]
+#[cfg_attr(feature = "python", derive(kirin_python::PyLower))]
 pub enum StructuredControlFlow<T: CompileTimeValue> {
     If(If<T>),
     For(For<T>),
@@ -67,6 +68,7 @@ pub enum StructuredControlFlow<T: CompileTimeValue> {
 #[chumsky(format = "$if {condition} then {then_body} else {else_body}[ -> {results:type}]")]
 #[kirin(builders, yields_into_results, type = T)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "python", derive(kirin_python::PyLower), python(if))]
 pub struct If<T: CompileTimeValue> {
     condition: SSAValue,
     then_body: Block,
@@ -110,6 +112,7 @@ impl<T: CompileTimeValue> If<T> {
 )]
 #[kirin(builders, yields_into_results, type = T)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "python", derive(kirin_python::PyLower), python(for))]
 pub struct For<T: CompileTimeValue> {
     start: SSAValue,
     end: SSAValue,
@@ -169,6 +172,7 @@ impl<T: CompileTimeValue> For<T> {
 #[chumsky(format = "$yield[ {values}]")]
 #[kirin(terminator, builders, yields_into_results, type = T)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "python", derive(kirin_python::PyLower), python(yield))]
 pub struct Yield<T: CompileTimeValue> {
     values: Vec<SSAValue>,
     #[kirin(default)]

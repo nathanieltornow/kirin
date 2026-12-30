@@ -7,6 +7,7 @@ use kirin_function::{Call, Function, Return};
 use kirin_python::{
     Arithmetic, CallContext, Literal, LowerError, PyAnnotation, PyLanguage, PyLower, PyValue,
 };
+use kirin_scf::{For, Yield};
 use kirin_verify::VerifyType;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, HasParser, PrettyPrint)]
@@ -261,6 +262,26 @@ pub enum TokenOp {
         #[kirin(type = Ty::Float)]
         half: ResultValue,
     },
+    /// Run a block until it yields a true flag.
+    #[chumsky(format = "$until ({inputs}) {body}[ -> {results:type}]")]
+    #[python(while)]
+    Until {
+        inputs: Vec<SSAValue>,
+        body: Block,
+        results: Vec<ResultValue>,
+    },
+    /// Run one block with the tokens of `inputs`.
+    #[chumsky(
+        format = "$when {side} ({inputs}) then {then_body} else {else_body}[ -> {results:type}]"
+    )]
+    #[python(if)]
+    When {
+        side: SSAValue,
+        inputs: Vec<SSAValue>,
+        then_body: Block,
+        else_body: Block,
+        results: Vec<ResultValue>,
+    },
 }
 
 fn double(cx: &mut dyn Arithmetic, steps: PyValue) -> Result<PyValue, LowerError> {
@@ -296,6 +317,8 @@ pub enum Tokens {
     Arith(Arith<Ty>),
     Cmp(Cmp<Ty>),
     Token(Token),
+    For(For<Ty>),
+    Yield(Yield<Ty>),
 }
 
 impl PyLanguage for Tokens {}

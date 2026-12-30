@@ -6,7 +6,7 @@ use ruff_text_size::Ranged;
 use super::{Lowering, PyValue};
 use crate::{Literal, LowerError, PyLanguage};
 
-/// Limit the number of times that the lowering copies the element of a list.
+/// Limit the number of times that the lowering copies the body of a loop or the element of a list.
 pub(super) const MAX_COPIES: i128 = 100_000;
 
 impl<L: PyLanguage> Lowering<'_, '_, L> {

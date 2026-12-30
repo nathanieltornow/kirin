@@ -25,6 +25,21 @@ impl PyValue {
         matches!(self, PyValue::Literal(_) | PyValue::Ssa(_))
     }
 
+    /// Add the index of each linear object in the value to `objects`.
+    pub(super) fn collect_objects(&self, objects: &mut Vec<usize>) {
+        match self {
+            PyValue::Object(object) | PyValue::Element { array: object, .. } => {
+                objects.push(*object);
+            }
+            PyValue::Sequence(values) => {
+                values
+                    .iter()
+                    .for_each(|value| value.collect_objects(objects));
+            }
+            PyValue::Literal(_) | PyValue::Ssa(_) => {}
+        }
+    }
+
     /// Add the index of each linear object that the value holds as a whole to `objects`. An array element holds only a part of its array.
     pub(super) fn collect_whole(&self, objects: &mut Vec<usize>) {
         match self {

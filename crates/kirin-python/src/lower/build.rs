@@ -107,7 +107,7 @@ impl<L: PyLanguage> Lowering<'_, '_, L> {
         })
     }
 
-    /// Write the statement for a syntax such as `call`. `list` holds the values that enter the function or the blocks.
+    /// Write the statement for `if`, `for` or `while`. `list` holds the values that enter the blocks.
     pub(super) fn control(
         &mut self,
         name: &str,

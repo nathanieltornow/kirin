@@ -56,6 +56,11 @@ fn an_error_names_the_line_of_the_source() {
     assert_fails(&body("red(1, t, color=2)"), 3, "no parameter `color`");
     assert_fails(&body("paint(t)"), 3, "no operation");
     assert_fails(&body("swap(t, new(), 1.5)"), 3, "must be an integer");
+    assert_fails(
+        &body("for i in t: pass"),
+        3,
+        "needs a sequence or a `range`",
+    );
     assert_fails(&body("del t"), 3, "does not support this statement");
     assert_fails(&body("count(t"), 4, "");
 }

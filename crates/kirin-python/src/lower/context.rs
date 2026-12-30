@@ -13,6 +13,8 @@ pub(super) enum Object {
     Live(SSAValue),
     /// A statement consumed the value.
     Consumed,
+    /// The value is outside the block that the lowering fills now.
+    Outside,
 }
 
 /// Map each local name to its value, or to the reason why code cannot read it.
@@ -28,6 +30,8 @@ pub struct Lowering<'a, 'b, L: PyLanguage> {
     pub(super) locals: BTreeSet<String>,
     pub(super) objects: Vec<Object>,
     pub(super) statements: Vec<Statement>,
+    /// Count the blocks around the current statement that are not the block of the function.
+    pub(super) depth: usize,
     pub(super) library: &'a Library,
     /// Hold the name of each library function whose body the lowering copies now.
     pub(super) expansions: Vec<String>,
@@ -48,6 +52,7 @@ impl<'a, 'b, L: PyLanguage> Lowering<'a, 'b, L> {
             locals: BTreeSet::new(),
             objects: Vec::new(),
             statements: Vec::new(),
+            depth: 0,
             library,
             expansions: Vec::new(),
         }
@@ -129,6 +134,7 @@ impl<'a, 'b, L: PyLanguage> Lowering<'a, 'b, L> {
             PyValue::Object(object) => match self.objects[*object] {
                 Object::Live(value) => return Ok(value),
                 Object::Consumed => "An earlier use already consumed this linear value.",
+                Object::Outside => "The block does not receive this linear value from outside.",
             },
             PyValue::Literal(_) => "This argument must be a run-time value, and it is a constant.",
             PyValue::Element { .. } => {
