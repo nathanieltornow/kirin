@@ -8,6 +8,7 @@ edition = "2024"
 kirin-derive-python.workspace = true
 kirin-ir.workspace = true
 kirin-verify.workspace = true
+pyo3 = { version = "0.29", optional = true }
 # Ruff publishes these crates without a stability promise, so the version is exact.
 ruff_python_ast = "=0.0.25"
 ruff_python_parser = "=0.0.25"
@@ -20,3 +21,7 @@ kirin-arith = { workspace = true, features = ["python"] }
 kirin-cmp = { workspace = true, features = ["python"] }
 kirin-function = { workspace = true, features = ["python"] }
 kirin-scf = { workspace = true, features = ["python"] }
+
+[features]
+# Read function objects from a running Python interpreter.
+python = ["dep:pyo3"]
