@@ -26,6 +26,8 @@
 //! - `Yield` ↔ `scf.yield`
 
 mod value;
+#[cfg(feature = "verify")]
+mod verify;
 mod yields;
 pub use value::ForLoopValue;
 pub mod interpreter;
@@ -48,6 +50,7 @@ mod tests;
 #[wraps]
 #[kirin(builders, type = T)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "verify", derive(kirin_verify::Verify))]
 pub enum StructuredControlFlow<T: CompileTimeValue> {
     If(If<T>),
     For(For<T>),

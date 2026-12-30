@@ -72,6 +72,8 @@ impl<T: CompileTimeValue> BranchStatement for ControlFlow<T> {
 }
 
 pub mod interpreter;
+#[cfg(feature = "verify")]
+mod verify;
 
 #[cfg(test)]
 mod tests;

@@ -1,6 +1,9 @@
 pub mod interpreter;
 mod text;
 
+#[cfg(feature = "verify")]
+mod verify;
+
 use kirin::prelude::*;
 
 #[cfg(test)]

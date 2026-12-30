@@ -1,0 +1,16 @@
+[package]
+rust-version.workspace = true
+name = "kirin-verify"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+kirin-derive-verify.workspace = true
+kirin-ir.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kirin.workspace = true
+kirin-cf = { workspace = true, features = ["verify"] }
+kirin-function = { workspace = true, features = ["verify"] }
+kirin-scf = { workspace = true, features = ["verify"] }

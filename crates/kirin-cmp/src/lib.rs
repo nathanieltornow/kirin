@@ -2,6 +2,9 @@ pub mod interpreter;
 mod value;
 pub use value::CompareValue;
 
+#[cfg(feature = "verify")]
+mod verify;
+
 use kirin::prelude::*;
 
 #[cfg(test)]

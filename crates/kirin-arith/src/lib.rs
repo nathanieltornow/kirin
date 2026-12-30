@@ -47,6 +47,9 @@ pub mod interpreter;
 
 mod types;
 
+#[cfg(feature = "verify")]
+mod verify;
+
 use kirin::prelude::*;
 
 pub use checked_ops::{CheckedDiv, CheckedRem};

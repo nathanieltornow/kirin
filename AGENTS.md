@@ -86,6 +86,7 @@ Named subsystem groupings for scoping implementation, review, and maintenance wo
 | `interpreter` | kirin-interpreter, kirin-derive-interpreter |
 | `derive` | kirin-derive-toolkit, kirin-derive-ir, kirin-derive-chumsky, kirin-derive-interpreter, kirin-derive-prettyless |
 | `dialects` | kirin-cf, kirin-scf, kirin-constant, kirin-arith, kirin-bitwise, kirin-cmp, kirin-function |
+| `definition` | kirin-verify, kirin-derive-verify |
 | `rewrite` | kirin-rewrite, kirin-wildcard, kirin-derive-wildcard, kirin-database |
 
 ### Dialect Domain Context

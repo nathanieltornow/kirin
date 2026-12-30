@@ -632,9 +632,9 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
-version = "0.16.1"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
+checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 
 [[package]]
 name = "heapless"
@@ -666,12 +666,12 @@ checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 
 [[package]]
 name = "indexmap"
-version = "2.13.0"
+version = "2.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7714e70437a7dc3ac8eb7e6f8df75fd8eb422675fc7678aff7364301092b1017"
+checksum = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78"
 dependencies = [
  "equivalent",
- "hashbrown 0.16.1",
+ "hashbrown 0.17.2",
  "serde",
  "serde_core",
 ]
@@ -748,6 +748,7 @@ version = "0.1.0"
 dependencies = [
  "kirin",
  "kirin-interpreter",
+ "kirin-verify",
  "serde",
  "thiserror 2.0.18",
 ]
@@ -774,6 +775,7 @@ dependencies = [
  "kirin",
  "kirin-interpreter",
  "kirin-test-types",
+ "kirin-verify",
  "serde",
  "thiserror 2.0.18",
 ]
@@ -794,6 +796,7 @@ dependencies = [
  "kirin",
  "kirin-interpreter",
  "kirin-test-types",
+ "kirin-verify",
  "serde",
  "smallvec",
 ]
@@ -824,6 +827,7 @@ dependencies = [
  "kirin",
  "kirin-interpreter",
  "kirin-test-types",
+ "kirin-verify",
  "serde",
 ]
 
@@ -833,6 +837,7 @@ version = "0.1.0"
 dependencies = [
  "kirin",
  "kirin-interpreter",
+ "kirin-verify",
  "serde",
 ]
 
@@ -938,6 +943,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kirin-derive-verify"
+version = "0.1.0"
+dependencies = [
+ "kirin-derive-toolkit",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.117",
+]
+
+[[package]]
 name = "kirin-derive-wildcard"
 version = "0.1.0"
 dependencies = [
@@ -960,6 +975,7 @@ dependencies = [
  "kirin-constant",
  "kirin-interpreter",
  "kirin-test-types",
+ "kirin-verify",
  "serde",
  "smallvec",
 ]
@@ -1094,6 +1110,7 @@ dependencies = [
  "kirin-function",
  "kirin-interpreter",
  "kirin-test-types",
+ "kirin-verify",
  "serde",
  "smallvec",
 ]
@@ -1189,6 +1206,19 @@ dependencies = [
  "kirin-ir",
  "kirin-test-utils",
  "serde",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "kirin-verify"
+version = "0.1.0"
+dependencies = [
+ "kirin",
+ "kirin-cf",
+ "kirin-derive-verify",
+ "kirin-function",
+ "kirin-ir",
+ "kirin-scf",
  "thiserror 2.0.18",
 ]
 
@@ -2215,11 +2245,11 @@ checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
 
 [[package]]
 name = "wasip2"
-version = "1.0.2+wasi-0.2.9"
+version = "1.0.4+wasi-0.2.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9517f9239f02c069db75e65f174b3da828fe5f5b945c4dd26bd25d89c03ebcf5"
+checksum = "b67efb37e106e55ce722a510d6b5f9c17f083e5fc79afc2badeb12cc313d9487"
 dependencies = [
- "wit-bindgen",
+ "wit-bindgen 0.57.1",
 ]
 
 [[package]]
@@ -2228,7 +2258,7 @@ version = "0.4.0+wasi-0.3.0-rc-2026-01-06"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5428f8bf88ea5ddc08faddef2ac4a67e390b88186c703ce6dbd955e1c145aca5"
 dependencies = [
- "wit-bindgen",
+ "wit-bindgen 0.51.0",
 ]
 
 [[package]]
@@ -2517,6 +2547,12 @@ checksum = "d7249219f66ced02969388cf2bb044a09756a083d0fab1e566056b04d9fbcaa5"
 dependencies = [
  "wit-bindgen-rust-macro",
 ]
+
+[[package]]
+name = "wit-bindgen"
+version = "0.57.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "wit-bindgen-core"

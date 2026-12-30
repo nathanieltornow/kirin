@@ -23,6 +23,8 @@ pub mod function;
 pub mod inline;
 pub mod lambda;
 pub mod ret;
+#[cfg(feature = "verify")]
+mod verify;
 
 pub use bind::Bind;
 pub use call::{Call, CallFunction, CallLike, CallNamed, CallSpecialized, CallStaged};

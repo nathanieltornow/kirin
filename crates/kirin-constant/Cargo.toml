@@ -8,6 +8,9 @@ edition = "2024"
 serde = { workspace = true, optional = true }
 kirin.workspace = true
 kirin-interpreter = { workspace = true }
+kirin-verify = { workspace = true, optional = true }
 
 [features]
+# Let `kirin-verify` check a program that uses this dialect.
+verify = ["dep:kirin-verify"]
 serde = ["dep:serde", "kirin/serde"]

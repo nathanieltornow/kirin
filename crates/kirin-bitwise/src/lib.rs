@@ -44,6 +44,9 @@
 mod checked_ops;
 pub mod interpreter;
 
+#[cfg(feature = "verify")]
+mod verify;
+
 use kirin::prelude::*;
 
 pub use checked_ops::{CheckedShl, CheckedShr};
